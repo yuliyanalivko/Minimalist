@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import FirebaseRemoteConfig
 import Firebase
+import FirebaseAuth
 import Combine
 
 protocol SDKConfigurator {
@@ -25,6 +26,7 @@ final class AppConfigurationManager {
     private(set) var analyticsManager: AnalyticsManager?
     private(set) var userSettings: UserSettings
     private(set) var swiftDataContainer: ModelContainer?
+    private(set) var authManager: AuthManaging
     
     private let cacheCleaner: CacheCleaning?
     
@@ -42,6 +44,7 @@ final class AppConfigurationManager {
         self.notificationManager = notificationManager
         self.userSettings = userSettings
         self.cacheCleaner = cacheCleaner
+        self.authManager = AuthManager()
     }
     
     func initializeSDKs() {
@@ -58,6 +61,8 @@ final class AppConfigurationManager {
         registerUserDefaults()
 
         configureFirebase()
+        // Restore any existing auth session after Firebase is configured
+        await authManager.restoreSession()
         
         await remoteConfigManager.fetchAndActivate()
         
