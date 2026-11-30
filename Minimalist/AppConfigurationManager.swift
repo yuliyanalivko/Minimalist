@@ -27,9 +27,9 @@ final class AppConfigurationManager {
     private(set) var userSettings: UserSettings
     private(set) var swiftDataContainer: ModelContainer?
     private(set) var authManager: AuthManaging
-    
+
     private let cacheCleaner: CacheCleaning?
-    
+
     private(set) var isInitialized = false
 
     init(

@@ -2,12 +2,11 @@ import Foundation
 import Testing
 @testable import Minimalist
 
-@MainActor
 struct OrderNetworkServiceTests {
 
-    private func makeService(mockData: Data?, mockError: Error? = nil) -> (OrderNetworkService, MockNetworkClient) {
+    private func makeService(mockData: Data?, mockError: Error? = nil, userIdProvider: IdentityProviding? = nil) -> (OrderNetworkService, MockNetworkClient) {
         let mockClient = MockNetworkClient(mockData: mockData, mockError: mockError)
-        let service = OrderNetworkService(networkClient: mockClient)
+        let service = OrderNetworkService(networkClient: mockClient, userIdProvider: userIdProvider)
         service.host = "https://example.com"
         
         return (service, mockClient)
@@ -15,13 +14,14 @@ struct OrderNetworkServiceTests {
 
     @Test("Should call to api/v1/order endpoint")
     func createOrder_useCorrectEndpoint() async throws {
-        let (service, mockClient) = makeService(mockData: Data())
+        let mockProvider = MockIdentityProvider(userID: "test-user-123")
+        let (service, mockClient) = makeService(mockData: Data(), userIdProvider: mockProvider)
 
         try await service.createOrder(order: order)
 
         #expect(mockClient.lastRequest?.httpMethod == "POST")
         #expect(mockClient.lastRequest?.url?.path == "/api/v1/order")
-        #expect(mockClient.lastRequest?.value(forHTTPHeaderField: "User-ID") == "9b7135f6-c435-4b37-8456-bcb9c812b128")
+        #expect(mockClient.lastRequest?.value(forHTTPHeaderField: "User-ID") == "test-user-123")
     }
     
     @Test("Should encode the order in the request body")

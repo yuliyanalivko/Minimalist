@@ -5,9 +5,16 @@ class CartNetworkService: BaseNetworkService {
     var version: NetworkServiceVersion = .v1
     var servicePath: String? = "/api"
     var networkClient: NetworkPerformer
+    private let userIdProvider: IdentityProviding?
     
-    init(networkClient: NetworkPerformer = URLSession.shared) {
+    /// Creates a service. For production, omit to use the shared identity provider.
+    /// For testing, pass `nil` or a mock to avoid using real identity.
+    init(
+        networkClient: NetworkPerformer = URLSession.shared,
+        userIdProvider: IdentityProviding? = IdentityProvider.shared
+    ) {
         self.networkClient = networkClient
+        self.userIdProvider = userIdProvider
     }
     
     func getCartItems() async throws -> Data {
@@ -19,7 +26,7 @@ class CartNetworkService: BaseNetworkService {
         )
         
         var request = URLRequest(url: url, method: .get)
-        request.setValue("9b7135f6-c435-4b37-8456-bcb9c812b128", forHTTPHeaderField: "User-ID")
+        _ = setupUserIdHeader(&request, from: userIdProvider)
         
         return try await execute(request)
     }
@@ -35,7 +42,7 @@ class CartNetworkService: BaseNetworkService {
         let json = try JSONSerialization.data(withJSONObject: ["id": id], options: [])
         
         var request = URLRequest(url: url, method: .post, body: json)
-        request.setValue("9b7135f6-c435-4b37-8456-bcb9c812b128", forHTTPHeaderField: "User-ID")
+        _ = setupUserIdHeader(&request, from: userIdProvider)
         
         _ = try await execute(request)
     }
@@ -50,7 +57,7 @@ class CartNetworkService: BaseNetworkService {
         )
         
         var request = URLRequest(url: url, method: .delete)
-        request.setValue("9b7135f6-c435-4b37-8456-bcb9c812b128", forHTTPHeaderField: "User-ID")
+        _ = setupUserIdHeader(&request, from: userIdProvider)
         
         _ = try await execute(request)
     }
