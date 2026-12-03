@@ -28,8 +28,9 @@ extension BaseNetworkService {
         from userIdProvider: IdentityProviding?,
         userIdOverride: String? = nil
     ) -> URLRequest {
-        let userId = userIdOverride?.isEmpty == false ? userIdOverride! : userIdProvider?.currentUserID
-        if let userId = userId, !userId.isEmpty {
+        let userId: String? = userIdProvider?.currentUserID
+        let finalUserId = userIdOverride?.isEmpty == false ? userIdOverride! : userId
+        if let userId = finalUserId, !userId.isEmpty {
             request.setValue(userId, forHTTPHeaderField: "User-ID")
         }
         return request

@@ -4,6 +4,14 @@ import SwiftUI
 class ItemDetailsViewModel: BaseViewModel {
     var itemDetails: ItemDetails?
     
+    /// Override for testing. When nil, checks `AppConfigurationManager`.
+    var isAuthenticatedOverride: Bool?
+    
+    /// Check if the current user is authenticated.
+    var isAuthenticated: Bool {
+        isAuthenticatedOverride ?? AppConfigurationManager.shared.authManager.isAuthenticated
+    }
+
     var itemImageCarouselViewModel: ItemImageCarouselViewModel
     var itemReviewsViewModel: ItemReviewsViewModel
     
@@ -56,7 +64,7 @@ class ItemDetailsViewModel: BaseViewModel {
         self.catalogDataCoordinator = catalogDataCoordinator
         self.favoritesDataCoordinator = favoritesDataCoordinator
         self.cartService = cartService
-        
+
         itemImageCarouselViewModel = ItemImageCarouselViewModel()
         itemReviewsViewModel = ItemReviewsViewModel()
         
@@ -87,6 +95,8 @@ class ItemDetailsViewModel: BaseViewModel {
     }
     
     func toggleFavorite() async {
+        guard isAuthenticated else { return }
+        
         guard var item = itemDetails else { return }
         
         item.isFavorited.toggle()

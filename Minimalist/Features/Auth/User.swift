@@ -1,7 +1,7 @@
 import Foundation
 import FirebaseAuth
 
-struct User {
+struct User: Equatable {
     let uid: String
     let email: String?
     // Add other needed fields as needed

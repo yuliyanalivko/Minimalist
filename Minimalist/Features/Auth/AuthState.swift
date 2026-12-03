@@ -1,6 +1,6 @@
 import Foundation
 
-enum AuthState {
+enum AuthState: Equatable {
     /// Session is being restored from the Firebase Keychain (app launch).
     case restoring
     case signedOut

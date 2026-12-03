@@ -1,6 +1,6 @@
 import Foundation
 
-@Observable
+@Observable @MainActor
 class CartListViewModel: RoutableViewModel<CartRouter> {
     var allItems: [Item] = []
     var searchText: String = ""
@@ -38,14 +38,21 @@ class CartListViewModel: RoutableViewModel<CartRouter> {
     }
     
     private let cartService: CartManaging
+    
+    /// Override for testing. When nil, checks `AppConfigurationManager`.
+    var isAuthenticatedOverride: Bool?
 
     init(
         router: CartRouter,
-        cartService: CartManaging = CartService(),
+        cartService: CartManaging? = nil,
         analyticsManager: AnalyticsManager? = nil
     ) {
-        self.cartService = cartService
+        self.cartService = cartService ?? CartService()
         super.init(router: router, analyticsManager: analyticsManager)
+    }
+    
+    var isAuthenticated: Bool {
+        isAuthenticatedOverride ?? AppConfigurationManager.shared.authManager.isAuthenticated
     }
     
     func fetchCartItems() async {
@@ -99,6 +106,10 @@ class CartListViewModel: RoutableViewModel<CartRouter> {
     }
     
     func handleBuyButtonClick() {
+        guard isAuthenticated else {
+            showToast(message: "Sign in to checkout", style: .info)
+            return
+        }
         router.navigate(to: CartRoute.checkout(items: selectedItems))
         logBeginCheckoutEvent()
     }

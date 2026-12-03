@@ -197,6 +197,7 @@ struct CheckoutViewModelTests {
     @Test("Should not create an order when the form is invalid")
     func onSubmit_invalidForm_doesNotCreateOrder() async {
         let (vm, mockClient) = makeViewModel()
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         
@@ -216,6 +217,7 @@ struct CheckoutViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let (vm, mockClient) = makeViewModel(analyticsManager: analyticsManager)
         fillValidForm(vm)
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         
@@ -256,6 +258,7 @@ struct CheckoutViewModelTests {
     func onSubmit_networkFailure_setsError() async {
         let (vm, _) = makeViewModel(mockError: URLError(.badServerResponse))
         fillValidForm(vm)
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         

@@ -27,6 +27,13 @@ final class AppConfigurationManager {
     private(set) var userSettings: UserSettings
     private(set) var swiftDataContainer: ModelContainer?
     private(set) var authManager: AuthManaging
+    
+    /// Current authentication state, forwarded from the auth manager.
+    var authState: AuthState {
+        authManager.authState
+    }
+    
+    /// Sign out the current user and clear local data. Returns true if sign-out succeeded.
 
     private let cacheCleaner: CacheCleaning?
 
@@ -55,6 +62,17 @@ final class AppConfigurationManager {
     
     func updateAnalyticsManagerProviders(_ providers: [AnalyticsTracking]) {
         analyticsManager?.updateProviders(providers)
+    }
+
+    @MainActor
+    func signOut() async throws {
+        try await authManager.signOut()
+    }
+    
+    /// Helper for checking auth state from views.
+    @MainActor
+    static func isAuthenticated() -> Bool {
+        shared.authManager.isAuthenticated
     }
     
     private func performInitialization() async {

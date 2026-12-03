@@ -334,6 +334,7 @@ struct CartListViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let vm = makeViewModel(analyticsManager: analyticsManager)
         vm.allItems = items
+        vm.isAuthenticatedOverride = true
         
         vm.handleBuyButtonClick()
         

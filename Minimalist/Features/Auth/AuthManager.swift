@@ -10,38 +10,64 @@ enum AuthError: Error {
     case signOutFailed(Error)
 }
 
+extension AuthError: LocalizedError {
+    var errorDescription: String? {
+        let fallbackSignIn = "There was a problem signing in. Please check your email and password, then try again."
+        let fallbackSignUp = "There was a problem creating your account. Please check your details and try again."
+        let fallbackSignOut = "Could not sign out."
+
+        switch self {
+        case .noCurrentUser:
+            return "Firebase is not configured."
+        case .signInFailed(let error):
+            // Filter Firebase's generic/malformed credential messages to fallback
+            let desc = error.localizedDescription
+            if !desc.isEmpty && !desc.contains("The supplied auth credential") {
+                return desc
+            }
+            return fallbackSignIn
+        case .signUpFailed(let error):
+            let desc = error.localizedDescription
+            if !desc.isEmpty && !desc.contains("The supplied auth credential") {
+                return desc
+            }
+            return fallbackSignUp
+        case .signOutFailed(let error):
+            let desc = error.localizedDescription
+            return !desc.isEmpty ? desc : fallbackSignOut
+        }
+    }
+}
+
+
 @Observable final class AuthManager: AuthManaging {
+    
     private(set) var authState: AuthState = .restoring
-    // Non-isolated handle: safe to read/clear from deinit.
-    private var authListenerHandle: AuthStateDidChangeListenerHandle?
+    @ObservationIgnored
+    private nonisolated(unsafe) var authListenerHandle: AuthStateDidChangeListenerHandle?
     private var isConfigured = false
-
+    
     init() {}
-
+    
     deinit {
-        // Only touch Auth.auth() if a listener was actually registered
-        // (i.e. Firebase was configured). Avoids a fatal error in tests
-        // where Firebase is never set up.
         if let handle = authListenerHandle {
             Auth.auth().removeStateDidChangeListener(handle)
         }
     }
-
+    
     // MARK: - AuthManaging
-
+    
     var isAuthenticated: Bool {
         if case .signedIn = authState { return true }
         return false
     }
-
+    
     func restoreSession() async {
-        // Register listeners only after Firebase is configured (called from
-        // AppConfigurationManager.performInitialization() after configureFirebase()).
         if !isConfigured {
             registerListeners()
             isConfigured = true
         }
-
+        
         guard let firebaseUser = currentFirebaseUser() else {
             authState = .signedOut
             return
@@ -49,10 +75,10 @@ enum AuthError: Error {
         let user = User(uid: firebaseUser.uid, email: firebaseUser.email)
         authState = .signedIn(user: user)
     }
-
+    
     func signIn(email: String, password: String) async throws {
         guard let auth = firebaseAuth() else {
-            throw AuthError.signInFailed(AuthError.noCurrentUser)
+            throw AuthError.signInFailed(NSError(domain: "Firebase not configured", code: -1))
         }
         do {
             let result = try await auth.signIn(withEmail: email, password: password)
@@ -62,10 +88,11 @@ enum AuthError: Error {
             throw AuthError.signInFailed(error)
         }
     }
-
+    
     func signUp(email: String, password: String) async throws {
         guard let auth = firebaseAuth() else {
-            throw AuthError.signUpFailed(AuthError.noCurrentUser)
+            print("[Auth] DIAGNOSTIC: Firebase Auth instance is nil — app not configured.")
+            throw AuthError.signUpFailed(NSError(domain: "Firebase not configured", code: -1))
         }
         do {
             let result = try await auth.createUser(withEmail: email, password: password)
@@ -75,7 +102,7 @@ enum AuthError: Error {
             throw AuthError.signUpFailed(error)
         }
     }
-
+    
     func signOut() async throws {
         guard let auth = firebaseAuth() else {
             authState = .signedOut
@@ -88,26 +115,20 @@ enum AuthError: Error {
             throw AuthError.signOutFailed(error)
         }
     }
-
+    
     // MARK: - Private
-
-    /// Returns the shared `Auth` instance only when a Firebase app is
-    /// configured. In the test bundle (no `GoogleService-Info.plist`) this
-    /// returns `nil` so callers can degrade gracefully instead of crashing.
+    
     private func firebaseAuth() -> Auth? {
         FirebaseApp.app() == nil ? nil : Auth.auth()
     }
-
+    
     private func currentFirebaseUser() -> FirebaseAuth.User? {
         firebaseAuth()?.currentUser
     }
-
+    
     private func registerListeners() {
         guard let auth = firebaseAuth() else { return }
-
-        // Auth state changes (login / logout / session expiry). Token refresh
-        // is handled internally by Firebase and surfaces through this same
-        // state listener, so a separate didRefreshToken hook is not required.
+        
         authListenerHandle = auth.addStateDidChangeListener { [weak self] _, firebaseUser in
             Task { @MainActor in
                 guard let self else { return }
