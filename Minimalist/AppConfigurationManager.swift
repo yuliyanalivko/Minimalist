@@ -67,6 +67,14 @@ final class AppConfigurationManager {
     @MainActor
     func signOut() async throws {
         try await authManager.signOut()
+        clearUserSpecificData()
+    }
+    
+    private func clearUserSpecificData() {
+        try? RealmStore().clearUserSpecificData()
+        if let container = swiftDataContainer {
+            try? SwiftDataCatalogStore(container: container).clearUserSpecificData()
+        }
     }
     
     /// Helper for checking auth state from views.

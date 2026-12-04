@@ -223,7 +223,7 @@ struct CartGuestMergeTests {
         database.objects = [stored.toRealm()]
 
         let client = RecordingNetworkClient(responses: [Data()])
-        let coordinator = makeCoordinator(client: client, database: databasue)
+        let coordinator = makeCoordinator(client: client, database: database)
 
         // The guest snapshot claims isFavorited: false, but the cached row must not be clobbered.
         try await coordinator.mergeGuestIntoAccount(

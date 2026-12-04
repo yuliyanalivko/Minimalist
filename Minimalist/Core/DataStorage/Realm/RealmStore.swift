@@ -126,5 +126,27 @@ final class RealmStore: CacheStoring {
         
         return entities.map { Item(from: $0) }
     }
+    
+    /// Resets per-user flags on all cached items and details rows.
+    ///
+    /// Preserves catalog data (categories, item metadata); only clears `isFavorited`
+    /// and `isAddedToCart` flags so favorites and cart state do not leak between accounts.
+    func clearUserSpecificData() throws {
+        let items = try databaseManager.get(type: RealmItem.self, sort: .name)
+        for item in items {
+            try databaseManager.update(type: RealmItem.self, id: item.id) { i in
+                i.isFavorited = false
+                i.isAddedToCart = false
+            }
+        }
+        
+        let details = try databaseManager.get(type: RealmItemDetails.self, sort: .name)
+        for detail in details {
+            try databaseManager.update(type: RealmItemDetails.self, id: detail.id) { d in
+                d.isFavorited = false
+                d.isAddedToCart = false
+            }
+        }
+    }
 }
 
