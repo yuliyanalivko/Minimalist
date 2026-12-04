@@ -46,10 +46,12 @@ struct MainTabView: View {
             }
         }
         
-        // Auto-dismiss auth sheet when Firebase sign-in succeeds (fixes issue 4).
-        .onChange(of: AppConfigurationManager.shared.authState) { _, state in
-            if case .signedIn = state {
+        .onChange(of: AppConfigurationManager.shared.authState) { oldState, newState in
+            if case .signedIn = newState {
                 authFlow.dismiss()
+            }
+            Task {
+                await viewModel.handleAuthChange(from: oldState, to: newState)
             }
         }
         .task {

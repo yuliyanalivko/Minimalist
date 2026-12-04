@@ -19,9 +19,7 @@ final class SignInViewModel {
     init(authManager: AuthManaging? = nil) {
         self.authManager = authManager ?? AppConfigurationManager.shared.authManager
     }
-    
-    // MARK: - Auth (Stage 1)
-    
+        
     func handleSubmit() async {
         errorMessage = nil
         

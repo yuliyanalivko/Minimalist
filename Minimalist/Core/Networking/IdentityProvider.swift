@@ -16,9 +16,11 @@ final class IdentityProvider: IdentityProviding {
     private let guestIdManager: GuestIdManaging
     
     /// Creates an identity provider with the given dependencies.
-    /// In production, `authManager` and `guestIdManager` use their real implementations.
+    /// In production, `authManager` defaults to the app-wide manager so requests follow
+    /// the *restored* session (a fresh `AuthManager()` never observes sign-in state),
+    /// and `guestIdManager` uses its real implementation.
     init(
-        authManager: AuthManaging = AuthManager(),
+        authManager: AuthManaging = AppConfigurationManager.shared.authManager,
         guestIdManager: GuestIdManaging = GuestIdManager()
     ) {
         self.authManager = authManager

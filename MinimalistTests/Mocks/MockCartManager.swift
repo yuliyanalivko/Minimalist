@@ -8,13 +8,22 @@ final class MockCartManager: CartManaging {
         items.count
     }
     
+    /// Recorded guest→account merge calls .
+    private(set) var mergeGuestCartCalls: [(guestID: String, accountID: String)] = []
+    var mergeGuestCartError: Error?
+    private(set) var loadCartItemsCallCount = 0
+    private(set) var getCartItemsCallCount = 0
+    
     init(items: [Item] = []) {
         self.items = items
     }
     
-    func loadCartItems() {}
+    func loadCartItems() {
+        loadCartItemsCallCount += 1
+    }
     
     func getCartItems() -> AsyncThrowingStream<[Item], any Error> {
+        getCartItemsCallCount += 1
         let (stream, continuation) = AsyncThrowingStream<[Item], any Error>.makeStream()
         
         continuation.yield([item, item2])
@@ -27,4 +36,11 @@ final class MockCartManager: CartManaging {
     func addToCart(id: String) async throws {}
     
     func removeFromCart(id: String) async throws {}
+    
+    func mergeGuestCart(guestID: String, accountID: String) async throws {
+        mergeGuestCartCalls.append((guestID, accountID))
+        if let mergeGuestCartError {
+            throw mergeGuestCartError
+        }
+    }
 }

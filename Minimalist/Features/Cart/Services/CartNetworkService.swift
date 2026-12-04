@@ -17,7 +17,8 @@ class CartNetworkService: BaseNetworkService {
         self.userIdProvider = userIdProvider
     }
     
-    func getCartItems() async throws -> Data {
+    /// Fetches the cart for `userId`, defaulting to the active identity when nil.
+    func getCartItems(userId: String? = nil) async throws -> Data {
         let url = try NetworkRequestBuilder.build(
             host: host,
             servicePath: servicePath,
@@ -26,12 +27,13 @@ class CartNetworkService: BaseNetworkService {
         )
         
         var request = URLRequest(url: url, method: .get)
-        _ = setupUserIdHeader(&request, from: userIdProvider)
+        _ = setupUserIdHeader(&request, from: userIdProvider, userIdOverride: userId)
         
         return try await execute(request)
     }
     
-    func addToCart(id: String) async throws {
+    /// Adds `id` to the cart of `userId`, defaulting to the active identity when nil.
+    func addToCart(id: String, userId: String? = nil) async throws {
         let url = try NetworkRequestBuilder.build(
             host: host,
             servicePath: servicePath,
@@ -42,12 +44,13 @@ class CartNetworkService: BaseNetworkService {
         let json = try JSONSerialization.data(withJSONObject: ["id": id], options: [])
         
         var request = URLRequest(url: url, method: .post, body: json)
-        _ = setupUserIdHeader(&request, from: userIdProvider)
+        _ = setupUserIdHeader(&request, from: userIdProvider, userIdOverride: userId)
         
         _ = try await execute(request)
     }
     
-    func removeFromCart(id: String) async throws {
+    /// Removes `id` from the cart of `userId`, defaulting to the active identity when nil.
+    func removeFromCart(id: String, userId: String? = nil) async throws {
         let url = try NetworkRequestBuilder.build(
             host: host,
             servicePath: servicePath,
@@ -57,7 +60,7 @@ class CartNetworkService: BaseNetworkService {
         )
         
         var request = URLRequest(url: url, method: .delete)
-        _ = setupUserIdHeader(&request, from: userIdProvider)
+        _ = setupUserIdHeader(&request, from: userIdProvider, userIdOverride: userId)
         
         _ = try await execute(request)
     }

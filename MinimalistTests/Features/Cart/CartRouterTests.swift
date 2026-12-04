@@ -2,6 +2,7 @@ import Testing
 import SwiftUI
 @testable import Minimalist
 
+@Suite @MainActor
 struct CartRouterTests {
 
     @Test("path should be empty")

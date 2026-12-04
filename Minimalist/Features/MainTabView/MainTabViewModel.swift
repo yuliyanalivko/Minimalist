@@ -64,15 +64,20 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
     private(set) var showRoundedTabBar: Bool
     private(set) var selectedItemIndex: Int = 0
     private let cartService: CartManaging
+    private let guestIdManager: GuestIdManaging
     private(set) var notificationId: String?
     
-    init(cartService: CartManaging = CartService()) {
+    init(
+        cartService: CartManaging = CartService(),
+        guestIdManager: GuestIdManaging = GuestIdManager()
+    ) {
         showRoundedTabBar = AppConfigurationManager.shared.remoteConfigManager.isRoundTabBarEnabled
         catalogViewModel = CatalogViewModel(router: catalogRouter, cartService: cartService)
         favoritesViewModel = FavoritesViewModel(router: favoritesRouter, cartService: cartService)
         cartViewModel = CartViewModel(router: cartRouter, cartService: cartService)
         settingsViewModel = SettingsViewModel(router: settingsRouter)
         self.cartService = cartService
+        self.guestIdManager = guestIdManager
         
         super.init()
     }
@@ -83,6 +88,54 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
     
     func loadCartItems() async {
         await cartService.loadCartItems()
+    }
+    
+    /// Reacts to an authentication state transition
+    ///
+    /// - signedOut → signedIn (interactive login, not session restore): merge the persisted
+    ///   guest cart into the account cart. A failed merge surfaces as a toast
+    ///   but never aborts the subsequent account reload.
+    /// - → signedOut: drop cached favorites (guests have no favorites) and reload the cart,
+    ///   which now resolves under the guest identity via `IdentityProvider`.
+    ///
+    /// One `fetchCartItems()` refreshes everything: it streams through `CartService`, whose
+    /// stream side effect updates `cartService.items` (and therefore the cart badge), so a
+    /// separate `loadCartItems()` here would just re-fetch the same endpoint.
+    /// The visible cart list is refreshed because dismissing the auth sheet does not retrigger
+    /// the list's `.task`, so it would otherwise keep showing the previous identity's items.
+    func handleAuthChange(from oldState: AuthState, to newState: AuthState) async {
+        switch newState {
+        case .signedIn(let user):
+            // Only merge on an interactive login; a restored launch session must not re-merge
+            // a guest cart the user already merged (or skipped) earlier.
+            if oldState == .signedOut {
+                // The guest UUID persists in UserDefaults independently of auth state,
+                // so it is still recoverable after the identity flipped.
+                do {
+                    try await cartService.mergeGuestCart(guestID: guestIdManager.currentGuestId, accountID: user.uid)
+                } catch {
+                    showToast(
+                        message: "You're signed in, but your guest cart couldn't be moved into your account.",
+                        style: .error
+                    )
+                }
+            }
+            
+            await cartViewModel.cartListViewModel.fetchCartItems()
+            
+        case .signedOut:
+            // NavigationStacks persist across tab switches because the routers live here, so a
+            // deep-linked favorites item details or cart checkout screen would reappear on top of
+            // the gated roots after sign-out. Pop both gated tabs back to their root: Favorites
+            // then shows the sign-in prompt, Cart shows the cart list with the Buy button.
+            favoritesRouter.path = NavigationPath()
+            cartRouter.path = NavigationPath()
+            favoritesViewModel.favoriteListViewModel.allItems = []
+            await cartViewModel.cartListViewModel.fetchCartItems()
+            
+        case .restoring:
+            break
+        }
     }
     
     func scheduleNotification() {
