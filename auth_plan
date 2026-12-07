@@ -1,0 +1,242 @@
+# Minimalist — Authentication Plan (Final, v3)
+
+## 1. Analysis summary
+
+**Stack (verified):** SwiftUI + `@Observable`; dual local persistence (Realm 20.0.5 / SwiftData); Firebase 12.13.0 (Analytics, Crashlytics, RemoteConfig, Firestore — **`FirebaseAuth` not linked**); custom `URLSession` networking.
+
+**Key facts (verified in code):**
+- **Identity = hardcoded `User-ID` header** in **9 places** (`CartNetworkService` ×3, `OrderNetworkService` ×1, `CatalogNetworkService` ×2, `FavoritesNetworkService` ×3). Value `9b7135f6-…` is identical for everyone → **all guests share one backend cart/favorites today**.
+- **Backend is authoritative**, keyed by `userId`; local Realm/SwiftData is a **cache** (`isFavorited`/`isAddedToCart` flags on `RealmItem`/`SwiftDataItem`).
+- **Composition root:** `AppConfigurationManager` (singleton) — home for `AuthManager`.
+- **Cart = set of item IDs** (no quantities). **Favorites = set of item IDs** (`addToFavorites(id:)`, `removeFromFavorites(id:)`).
+- **Favorite UI exists in two places** (list + details) and is currently always visible.
+
+**Conclusion:** Add Firebase Auth for identity + login UX; replace the 9 hardcoded IDs with an injected `userId` (account UID or per-device guest UUID); **gate Favorites and Checkout behind login**; hide the heart button for guests; merge guest→account cart on login (favorites have no guest state to merge). **No backend/DB changes.**
+
+---
+
+## 2. Diagrams
+
+### 2.1 Current architecture
+
+```mermaid
+flowchart LR
+    subgraph App
+        CM[AppConfigurationManager<br/>composition root]
+        CT[ContentView]
+        MT[MainTabView<br/>Catalog/Favorites/Cart/Settings]
+    end
+    subgraph Features
+        CS[CartService] --> CDC[CartDataCoordinator]
+        FS[FavoritesDataCoordinator]
+        OS[OrderDataCoordinator]
+        KGC[CatalogDataCoordinator]
+    end
+    subgraph Network
+        CNS[CartNetworkService]
+        FNS[FavoritesNetworkService]
+        ONS[OrderNetworkService]
+        CGS[CatalogNetworkService]
+    end
+    subgraph Local["Local cache (no account)"]
+        RS[RealmStore / SwiftDataStore]
+        IT[(RealmItem / SwiftDataItem<br/>isFavorited, isAddedToCart)]
+    end
+    BE[(Backend<br/>rows keyed by userId)]
+
+    CM --> CT --> MT
+    MT --> CS & FS & OS & KGC
+    CDC --> CNS --> BE
+    FS --> FNS --> BE
+    OS --> ONS --> BE
+    KGC --> CGS --> BE
+    CDC & FS & KGC <--> RS <--> IT
+```
+
+### 2.2 Proposed authentication architecture
+
+```mermaid
+flowchart TD
+    subgraph App
+        B[AppConfigurationManager]
+        C[AuthManager]
+        D[IdentityProvider<br/>active userId]
+        H[MainTabView<br/>always reachable]
+        CAT[Catalog - always available]
+        CART[Cart - guest or account]
+        FAV[Favorites tab]
+        CHK[Checkout]
+        M[SignIn / SignUp UI]
+    end
+    E[(Firebase Auth<br/>Keychain session)]
+    F[(Guest UUID<br/>UserDefaults)]
+    P[(Backend<br/>rows keyed by userId)]
+
+    B --> C
+    B --> D
+    C <--> E
+    D --> F
+    D --> E
+    B --> H
+    H --> CAT
+    H --> CART
+    H --> FAV
+    H --> CHK
+    FAV --> G{isAuthenticated?}
+    CHK --> G
+    G -->|yes| P
+    G -->|no| M
+    M --> C
+    CAT --> P
+    CART --> P
+    D --> P
+```
+
+**How to read it:**
+- `AppConfigurationManager` (existing) now owns **`AuthManager`** and **`IdentityProvider`**.
+- **`IdentityProvider.currentUserID()`** returns the **Firebase UID** when signed in, else the **persisted guest UUID**. This single value replaces all 9 hardcoded IDs.
+- **`MainTabView` is always reachable.** Catalog and Cart work for guests.
+- **Favorites tab and Checkout are gated:** if not authenticated → **SignIn/SignUp** → back to `AuthManager` → proceed.
+- The **heart "Add to Favorites" button is hidden** on item list/details when not authenticated.
+- `AuthManager` sets the analytics user ID and clears local user data on sign-out.
+
+### 2.3 Auth state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Restoring: app launch
+    Restoring --> SignedIn: session found (offline OK)
+    Restoring --> Guest: no session
+    Guest --> SignedIn: login at favorites, checkout, or settings
+    SignedIn --> Guest: logout or 401
+    Guest --> [*]
+```
+
+### 2.4 Guest → account cart merge (on login, existing endpoints)
+
+```mermaid
+flowchart LR
+    A[Read guest cart<br/>GET userId=guestUUID] --> B[For each item<br/>POST addToCart userId=accountUID]
+    B --> C[For each item<br/>DELETE removeFromCart userId=guestUUID]
+    C --> D[Switch active identity to account]
+    D --> E[Reload account cart]
+```
+
+> **Favorites have no guest state** (guests can't add them), so **no favorites merge is needed** — only the cart merges.
+
+---
+
+## 3. Development stages (overview)
+
+| Stage | Goal | Depends on |
+|---|---|---|
+| **1** | Add Firebase Auth + `AuthManager` | — |
+| **2** | `IdentityProvider` + guest UUID (remove 9 hardcoded IDs) | 1 |
+| **3** | Guest app + **Favorites & Checkout gates** + auth UI + **hide heart button** | 1 |
+| **4** | Guest→account **cart** merge + per-account reload | 2, 3 |
+| **5** | Local cache cleanup on switch (no schema change) | 4 |
+| **6** | Analytics + notifications | 3 |
+| **7** | Tests | 1–6 |
+
+---
+
+## 4. Detailed phased implementation plan
+
+> **[PROPOSAL]**. All file paths verified. No stage implemented.
+
+### Stage 1 — Firebase Auth + `AuthManager`
+- **Create:** `Features/Auth/AuthManager.swift`, `Features/Auth/AuthState.swift`, `Features/Auth/UserProfile.swift`, `Features/Auth/AuthError.swift`.
+- **Modify:** project.pbxproj — add `FirebaseAuth` product to the app target (package ref already at exact 12.13.0).
+- **Modify:** AppConfigurationManager.swift — add `authManager` + init param; call `authManager.restoreSession()` in `performInitialization()` after `configureFirebase()`.
+- **`AuthManager`:** `@Observable var authState` (`.restoring / .guest / .signedIn(UserProfile)`); `isAuthenticated: Bool`; `signIn(email:password:)`, `signUp(...)`, `signOut()`, `restoreSession()`; subscribes to `authStateDidChange` + `didRefreshToken`.
+- **Result:** `authManager.authState` / `isAuthenticated` available; session restore works offline.
+
+### Stage 2 — `IdentityProvider` + guest UUID
+- **Create:** `Core/Networking/IdentityProvider.swift` — `currentUserID() -> String` (Firebase UID if signed in, else guest UUID).
+- **Create:** guest UUID generation + persistence — add `guestUserId` key to `Features/Settings/UserSettings/UserDefaultsKey.swift`; generate `UUID()` once, store in `UserDefaults` (replaces the hardcoded value).
+- **Modify:** BaseNetworkService.swift — add optional `identityProvider` + helper to set the `User-ID` header; allow an **explicit `userId` override** per call (needed for the merge).
+- **Modify (delete the 9 literals):** CartNetworkService.swift, OrderNetworkService.swift, CatalogNetworkService.swift, FavoritesNetworkService.swift.
+- **Modify:** AppConfigurationManager.swift — provide the concrete `IdentityProvider`.
+- **Result:** every request carries the active `userId`; no hardcoded UUID remains; each device has its own guest identity.
+
+### Stage 3 — Guest app + Favorites & Checkout gates + auth UI + hide heart
+- **Create:** `Features/Auth/SignInView.swift`, `Features/Auth/SignInViewModel.swift`, `Features/Auth/SignUpView.swift`.
+- **Modify:** ContentView.swift — keep `MainTabView` reachable in **both** states (no full app gate).
+- **Modify (Favorites gate):** `Features/Favorites/FavoritesView/FavoritesView.swift` — when `!isAuthenticated`, show a "Log in to use Favorites" prompt with a button that routes to the sign-in flow (instead of `FavoriteListView`).
+- **Modify (Checkout gate):** `Features/Cart/CartListView/CartListViewModel.swift` (`handleBuyButtonClick`) and `Features/Cart/CheckoutView/CheckoutViewModel.swift` (`onSubmit`) — if `!isAuthenticated`, route to sign-in instead of `CartRoute.checkout`.
+- **Modify (hide heart button):**
+  - `Features/Catalog/ItemListView/ItemListView.swift` — render the heart `actions` only when `isAuthenticated`.
+  - `Features/Catalog/ItemDetailsView/ItemDetailsView.swift` — same conditional on the heart button.
+  - Guard the logic too: `ItemListViewModel.toggleFavorite` and `ItemDetailsViewModel.toggleFavorite` — early-return / no-op if `!isAuthenticated` (defense in depth).
+- **Modify (account section):** `Features/Settings/SettingsView/SettingsView.swift` + SettingsViewModel.swift — profile, sign in, sign out.
+- **Result:** guests browse catalog + use cart; **Favorites tab and Checkout prompt for login**; **heart button hidden** for guests; sign in/out in Settings.
+
+### Stage 4 — Guest→account cart merge + per-account reload
+- **Modify:** `Features/Cart/Services/CartDataCoordinator.swift` — add `mergeGuestIntoAccount(guestID:accountID:items:)` (existing endpoints with explicit `userId`s, §2.4); reload on auth change.
+- **Modify:** `Features/Favorites/Services/FavoritesDataCoordinator.swift` — reload on auth change (no merge needed).
+- **Modify:** `Features/MainTabView/MainTabViewModel.swift` — observe auth changes; reload cart + badge; refresh favorites when it becomes available.
+- **Modify:** `Features/Cart/Services/OrderDataCoordinator.swift` — orders use the authenticated `userId`.
+- **Result:** cart correct per account; guest cart merged then cleared; checkout uses the account identity.
+
+### Stage 5 — Local cache cleanup on switch (Approach 1, no schema change)
+- **Modify:** `Core/DataStorage/Realm/RealmStore.swift` + `Core/DataStorage/SwiftData/SwiftDataStore.swift` — add `clearUserSpecificData()` (reset `isFavorited`/`isAddedToCart` flags).
+- **Modify:** AppConfigurationManager.swift — call it on sign-out/switch, then re-fetch for the active `userId`.
+- **Preserve:** catalog cache (public), `UserSettings`, image cache.
+- **Result:** no favorite/cart leakage between accounts; **no Realm/SwiftData schema change**.
+
+### Stage 6 — Analytics + notifications
+- **Modify:** `AnalyticsManager/AnalyticsManager.swift` + `AnalyticsManager/Providers/` — `setUserID(uid)` on login, `setUserID(nil)` on logout.
+- **Modify:** `Features/MainTabView/MainTabViewModel.swift` (`scheduleNotification`) — cart-reminder reflects the active account.
+- **Result:** analytics attributed correctly; notifications consistent.
+
+### Stage 7 — Tests
+- **Create:** `MinimalistTests/Features/Auth/` (`AuthManagerTests`, `IdentityProviderTests`, `SignInViewModelTests`), `MinimalistTests/Mocks/MockAuthManager.swift`, `MockIdentityProvider.swift`.
+- **Modify:** existing `CartDataCoordinatorTests`, `FavoritesDataCoordinatorTests`, `CheckoutViewModelTests`, `ItemListViewModelTests`, `ItemDetailsViewModelTests` to inject the mock identity.
+- **Result:** coverage of auth flows, **favorites/checkout gating**, **heart-button visibility**, cart merge, isolation, offline — run against **both** storage engines.
+
+**Dependency graph:** `1 → 2 → {3, 4} → 5 → 6 → 7`.
+
+---
+
+## 5. Application scenarios
+
+> Guest = not authenticated. **Favorites and Checkout are gated.**
+
+| # | Scenario | State | Behavior | Data / errors |
+|---|---|---|---|---|
+| 1 | **First launch** | Guest | Splash → `MainTabView` (guest) | Guest UUID generated + persisted; catalog browsable |
+| 2 | **Launch, existing session** | Signed-in (offline OK) | Straight to `MainTabView` | Cart/favorites cache-first then refresh; `setUserID` |
+| 3 | **Launch, no auth** | Guest | `MainTabView` (guest) | Heart button hidden; Favorites tab shows login prompt |
+| 4 | **Guest uses cart** | Guest | Add/remove freely | Rows stored with guest UUID; cached locally |
+| 5 | **Guest opens Favorites tab** | Guest | "Log in to use Favorites" + login button | No favorites loaded |
+| 6 | **Guest views an item** | Guest | **Heart button hidden** | No favorite action available |
+| 7 | **Guest attempts checkout** | Guest | Prompt **SignIn/SignUp** | No order until authenticated |
+| 8 | **Login success / failure** | → Signed-in / stays Guest | Success: merge guest cart (§2.4), reload, set analytics, unlock Favorites + Checkout, show heart. Failure: localized toast | Guest cart untouched on failure |
+| 9 | **Logout** | → Guest | `signOut()`, clear local user data, reset in-memory | Catalog preserved; heart hidden; Favorites gated; `setUserID(nil)` |
+| 10 | **Session expiry / 401** | → Guest | `authStateDidChange(nil)` or 401 → forced logout | Clear user data, "signed out" toast; Favorites/Checkout re-gated |
+| 11 | **Startup offline** | resolved from Keychain | Render from local cache | Refresh fails non-blocking |
+| 12 | **Login/logout offline** | — | Login: network error. Logout: local-first, succeeds | Firebase queues invalidation |
+| 13 | **Network loss mid-session** | Signed-in | Keep working from cache | Existing `networkError` messages; no forced logout |
+| 14 | **Switch accounts** | A → B | Sign out A (clear A) → sign in B (merge B's guest cart, reload B) | Re-fetch per active `userId` |
+
+---
+
+## 6. Risks & mitigations
+
+1. **9 hardcoded `User-ID`s (shared guest bug)** → `IdentityProvider` + per-device guest UUID; test that no literal remains and two devices get different guest IDs.
+2. **Backend trusts client-supplied `userId` (no token verification)** → **pre-existing** weakness; isolation relies on the client sending the right ID. Flag to backend team; out of scope here.
+3. **Local cache has no account dimension** → Approach 1: `clearUserSpecificData()` on switch; no schema change.
+4. **Favorites/Checkout gating bypass** → enforce at the **view layer** (Favorites tab, `handleBuyButtonClick`, `CheckoutViewModel.onSubmit`) **and** the **logic layer** (`toggleFavorite` no-op); never let a guest favorite/order reach the backend.
+5. **Heart button state** → hide (not just disable) when `!isAuthenticated`; re-show on login; verify in both list and details views.
+6. **Merge correctness** → set semantics by `Item.id`, idempotent `addToCart`, explicit `userId` per call; tested.
+7. **Data loads before identity known** → gate loads on definitive `authState`; reload on change.
+8. **Token security** → tokens only in Firebase Keychain, never `UserDefaults`/Realm.
+9. **Dual engines** → `clearUserSpecificData()` must be implemented in **both** `RealmStore` and `SwiftDataStore`.
+
+---
+
+## 7. Open questions (reduced)
+
+1. **Guest identity:** confirm a per-device client UUID is acceptable as the guest `userId` (the DB accepts any `userId`) and that the backend dedupes cart items by ID (set semantics).
+2. **Favorites prompt UX:** inline prompt on the Favorites tab vs. a modal sheet for login — which is preferred?
+3. **`FirebaseFirestore`:** keep or drop the unused product (backend is relational, so it's not used for user data).

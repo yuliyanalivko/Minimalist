@@ -3,6 +3,14 @@ import SwiftUI
 /// Sign-up screen with email, password confirmation, and name.
 struct SignUpView: View {
     @State private var viewModel: SignUpViewModel
+    @FocusState private var focusedField: Field?
+    
+    enum Field: Hashable {
+        case name
+        case email
+        case password
+        case confirmPassword
+    }
     
     var onPresentSignIn: (() -> Void)?
     var onSuccessDismiss: (() -> Void)?
@@ -87,6 +95,9 @@ struct SignUpView: View {
             .defaultHorizontalScreenPadding()
             .frame(maxWidth: .infinity)
         }
+        .task {
+            focusedField = .name
+        }
         .onChange(of: viewModel.successDismissed) { _, _ in
             onSuccessDismiss?()
         }
@@ -96,6 +107,10 @@ struct SignUpView: View {
         TextField("Name", text: $viewModel.name)
             .font(.AppFont.inputText)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .name)
+            .onSubmit {
+                focusedField = .email
+            }
     }
     
     private var emailField: some View {
@@ -105,18 +120,30 @@ struct SignUpView: View {
             .autocapitalization(.none)
             .disableAutocorrection(true)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .email)
+            .onSubmit {
+                focusedField = .password
+            }
     }
     
     private var passwordField: some View {
         SecureField("Password", text: $viewModel.password)
             .font(.AppFont.inputText)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .password)
+            .onSubmit {
+                focusedField = .confirmPassword
+            }
     }
     
     private var confirmPasswordField: some View {
         SecureField("Confirm password", text: $viewModel.confirmPassword)
             .font(.AppFont.inputText)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .confirmPassword)
+            .onSubmit {
+                if isFormComplete { Task { await viewModel.handleSubmit() } }
+            }
     }
 }
 

@@ -106,7 +106,7 @@ struct CartListView: View {
                     authFlow?.presentSignIn()
                 }
             } label: {
-                Text("Buy")
+                Text(AppConfigurationManager.isAuthenticated() ? "Buy" : "Sign in to checkout")
                     .frame(maxWidth: .infinity)
                     .textCase(.uppercase)
             }

@@ -3,6 +3,12 @@ import SwiftUI
 /// Sign-in screen with email + password authentication.
 struct SignInView: View {
     @State private var viewModel: SignInViewModel
+    @FocusState private var focusedField: Field?
+    
+    enum Field: Hashable {
+        case email
+        case password
+    }
     
     var onPresentSignUp: (() -> Void)?
     var onSuccessDismiss: (() -> Void)?
@@ -82,6 +88,9 @@ struct SignInView: View {
             .defaultHorizontalScreenPadding()
             .frame(maxWidth: .infinity)
         }
+        .task {
+            focusedField = .email
+        }
         .onChange(of: viewModel.successDismissed) { _, _ in
             onSuccessDismiss?()
         }
@@ -94,11 +103,19 @@ struct SignInView: View {
             .autocapitalization(.none)
             .disableAutocorrection(true)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .email)
+            .onSubmit {
+                focusedField = .password
+            }
     }
     
     private var passwordField: some View {
         SecureField("Password", text: $viewModel.password)
             .font(.AppFont.inputText)
             .textFieldStyle(.plain)
+            .focused($focusedField, equals: .password)
+            .onSubmit {
+                if isFormComplete { Task { await viewModel.handleSubmit() } }
+            }
     }
 }
