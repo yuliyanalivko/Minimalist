@@ -1,8 +1,12 @@
 import SwiftUI
 
+protocol ToastManaging {
+    func show(message: String, style: ToastStyle)
+}
+
 @MainActor
 @Observable
-final class ToastManager {
+final class ToastManager: ToastManaging {
     static let shared: ToastManager = ToastManager()
     
     let animationDurationInSec: Double = 0.25
@@ -54,4 +58,3 @@ final class ToastManager {
         dismissCurrent(delay: .seconds(3))
     }
 }
-

@@ -12,6 +12,8 @@ final class MockAuthManager: AuthManaging {
     var signInCalled = false
     var signUpCalled = false
     var signOutCalled = false
+    var updateAnalyticsProviderCalled = false
+    var lastUpdatedProvider: (any AnalyticsTracking)?
 
     var shouldRestoreError: Error?
     var shouldSignInError: Error?
@@ -47,5 +49,10 @@ final class MockAuthManager: AuthManaging {
             throw error
         }
         authState = .signedOut
+    }
+    
+    func updateAnalyticsProvider(_ provider: (any AnalyticsTracking)?) {
+        updateAnalyticsProviderCalled = true
+        lastUpdatedProvider = provider
     }
 }

@@ -47,7 +47,11 @@ extension AuthError: LocalizedError {
     private nonisolated(unsafe) var authListenerHandle: AuthStateDidChangeListenerHandle?
     private var isConfigured = false
     
-    init() {}
+    private var analyticsTracker: (any AnalyticsTracking)?
+    
+    init(analyticsTracker: (any AnalyticsTracking)? = nil) {
+        self.analyticsTracker = analyticsTracker
+    }
     
     deinit {
         if let handle = authListenerHandle {
@@ -73,6 +77,7 @@ extension AuthError: LocalizedError {
             return
         }
         let user = User(uid: firebaseUser.uid, email: firebaseUser.email)
+        setAnalyticsUserID(user.uid)
         authState = .signedIn(user: user)
     }
     
@@ -83,6 +88,7 @@ extension AuthError: LocalizedError {
         do {
             let result = try await auth.signIn(withEmail: email, password: password)
             let user = User(uid: result.user.uid, email: result.user.email)
+            setAnalyticsUserID(user.uid)
             authState = .signedIn(user: user)
         } catch {
             throw AuthError.signInFailed(error)
@@ -97,6 +103,7 @@ extension AuthError: LocalizedError {
         do {
             let result = try await auth.createUser(withEmail: email, password: password)
             let user = User(uid: result.user.uid, email: result.user.email)
+            setAnalyticsUserID(user.uid)
             authState = .signedIn(user: user)
         } catch {
             throw AuthError.signUpFailed(error)
@@ -110,10 +117,18 @@ extension AuthError: LocalizedError {
         }
         do {
             try auth.signOut()
+            setAnalyticsUserID(nil)
             authState = .signedOut
         } catch {
             throw AuthError.signOutFailed(error)
         }
+    }
+    
+    // MARK: - Public
+    
+    /// Updates the analytics tracker used for all subsequent auth operations.
+    func updateAnalyticsProvider(_ provider: (any AnalyticsTracking)?) {
+        analyticsTracker = provider
     }
     
     // MARK: - Private
@@ -126,6 +141,10 @@ extension AuthError: LocalizedError {
         firebaseAuth()?.currentUser
     }
     
+    private func setAnalyticsUserID(_ userID: String?) {
+        analyticsTracker?.setUserID(userID)
+    }
+    
     private func registerListeners() {
         guard let auth = firebaseAuth() else { return }
         
@@ -134,8 +153,10 @@ extension AuthError: LocalizedError {
                 guard let self else { return }
                 if let firebaseUser {
                     let user = User(uid: firebaseUser.uid, email: firebaseUser.email)
+                    self.setAnalyticsUserID(user.uid)
                     self.authState = .signedIn(user: user)
                 } else {
+                    self.setAnalyticsUserID(nil)
                     self.authState = .signedOut
                 }
             }

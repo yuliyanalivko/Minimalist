@@ -66,10 +66,12 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
     private let cartService: CartManaging
     private let guestIdManager: GuestIdManaging
     private(set) var notificationId: String?
+    private let isAuthenticated: () -> Bool
     
     init(
         cartService: CartManaging = CartService(),
-        guestIdManager: GuestIdManaging = GuestIdManager()
+        guestIdManager: GuestIdManaging = GuestIdManager(),
+        isAuthenticated: @escaping () -> Bool = { AppConfigurationManager.shared.authManager.isAuthenticated }
     ) {
         showRoundedTabBar = AppConfigurationManager.shared.remoteConfigManager.isRoundTabBarEnabled
         catalogViewModel = CatalogViewModel(router: catalogRouter, cartService: cartService)
@@ -78,6 +80,7 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
         settingsViewModel = SettingsViewModel(router: settingsRouter)
         self.cartService = cartService
         self.guestIdManager = guestIdManager
+        self.isAuthenticated = isAuthenticated
         
         super.init()
     }
@@ -139,7 +142,7 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
     }
     
     func scheduleNotification() {
-        guard cartService.itemCount > 0 else {
+        guard isAuthenticated(), cartService.itemCount > 0 else {
             return
         }
         

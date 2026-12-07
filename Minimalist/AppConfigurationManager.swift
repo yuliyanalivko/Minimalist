@@ -44,14 +44,15 @@ final class AppConfigurationManager {
         remoteConfigManager: RemoteConfigManaging = RemoteConfigManager(),
         notificationManager: NotificationManaging = NotificationManager.shared,
         userSettings: UserSettings = UserSettings(),
-        cacheCleaner: CacheCleaning? = nil
+        cacheCleaner: CacheCleaning? = nil,
+        authManager: AuthManaging? = nil
     ) {
         self.firebaseConfigurator = firebaseConfigurator
         self.remoteConfigManager = remoteConfigManager
         self.notificationManager = notificationManager
         self.userSettings = userSettings
         self.cacheCleaner = cacheCleaner
-        self.authManager = AuthManager()
+        self.authManager = authManager ?? AuthManager()
     }
     
     func initializeSDKs() {
@@ -67,6 +68,7 @@ final class AppConfigurationManager {
     @MainActor
     func signOut() async throws {
         try await authManager.signOut()
+        analyticsManager?.providers.forEach { $0.setUserID(nil) }
         clearUserSpecificData()
     }
     
@@ -120,6 +122,17 @@ final class AppConfigurationManager {
         }
 #endif
         analyticsManager = AnalyticsManager(providers: providers)
+        
+        // Wire up the live analytics provider for auth operations.
+        if let firstProvider = analyticsManager?.providers.first(where: { type(of: $0) == FirebaseAnalyticsProvider.self }) {
+            authManager.updateAnalyticsProvider(firstProvider)
+        }
+        
+        // Set analytics user ID for any existing session after analytics is configured.
+        if case .signedIn(let user) = authManager.authState {
+            let provider = analyticsManager?.providers.first(where: { type(of: $0) == FirebaseAnalyticsProvider.self })
+            provider?.setUserID(user.uid)
+        }
     }
     
     private func clearCache() {
