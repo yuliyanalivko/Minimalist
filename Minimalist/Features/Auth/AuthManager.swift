@@ -48,7 +48,7 @@ extension AuthError: LocalizedError {
     private var isConfigured = false
     
     private var analyticsTracker: (any AnalyticsTracking)?
-    
+
     init(analyticsTracker: (any AnalyticsTracking)? = nil) {
         self.analyticsTracker = analyticsTracker
     }
@@ -95,15 +95,15 @@ extension AuthError: LocalizedError {
         }
     }
     
-    func signUp(email: String, password: String) async throws {
+    func signUp(email: String, password: String, name: String) async throws {
         guard let auth = firebaseAuth() else {
-            print("[Auth] DIAGNOSTIC: Firebase Auth instance is nil — app not configured.")
             throw AuthError.signUpFailed(NSError(domain: "Firebase not configured", code: -1))
         }
         do {
             let result = try await auth.createUser(withEmail: email, password: password)
-            let user = User(uid: result.user.uid, email: result.user.email)
+            let user = User(uid: result.user.uid, email: result.user.email, name: name)
             setAnalyticsUserID(user.uid)
+            clearGuestId()
             authState = .signedIn(user: user)
         } catch {
             throw AuthError.signUpFailed(error)
@@ -112,8 +112,8 @@ extension AuthError: LocalizedError {
     
     func signOut() async throws {
         guard let auth = firebaseAuth() else {
-            authState = .signedOut
-            return
+            setAnalyticsUserID(nil)
+            throw AuthError.signOutFailed(NSError(domain: "Firebase not configured", code: -1))
         }
         do {
             try auth.signOut()
@@ -143,6 +143,10 @@ extension AuthError: LocalizedError {
     
     private func setAnalyticsUserID(_ userID: String?) {
         analyticsTracker?.setUserID(userID)
+    }
+    
+    private func clearGuestId() {
+        GuestIdManager().clearGuestId()
     }
     
     private func registerListeners() {

@@ -25,11 +25,12 @@ final class SignUpViewModel {
     func handleSubmit() async {
         errorMessage = nil
         
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedEmail = email.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedPassword = password.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedConfirmPassword = confirmPassword.trimmingCharacters(in: .whitespacesAndNewlines)
         
-        guard validateFields(name: name, email: trimmedEmail, password: trimmedPassword, confirmPassword: trimmedConfirmPassword) else { return }
+        guard validateFields(name: trimmedName, email: trimmedEmail, password: trimmedPassword, confirmPassword: trimmedConfirmPassword) else { return }
         
         isLoading = true
         defer {
@@ -39,7 +40,8 @@ final class SignUpViewModel {
         do {
             try await authManager.signUp(
                 email: trimmedEmail,
-                password: trimmedPassword
+                password: trimmedPassword,
+                name: trimmedName
             )
             
             successDismissed = true
@@ -51,7 +53,7 @@ final class SignUpViewModel {
     // MARK: - Validation
     
     func validateFields(name: String, email: String, password: String, confirmPassword: String) -> Bool {
-        guard !name.isEmpty else { return false }
+        guard name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return false }
         guard isValidEmail(email) else { return false }
         guard password.count >= 6 else { return false }
         guard password == confirmPassword else { return false }

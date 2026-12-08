@@ -35,12 +35,12 @@ final class MockAuthManager: AuthManaging {
         authState = .signedIn(user: User(uid: "mock-uid", email: email))
     }
 
-    func signUp(email: String, password: String) async throws {
+    func signUp(email: String, password: String, name: String) async throws {
         signUpCalled = true
         if let error = shouldSignUpError {
             throw error
         }
-        authState = .signedIn(user: User(uid: "mock-uid", email: email))
+        authState = .signedIn(user: User(uid: "mock-uid", email: email, name: name))
     }
 
     func signOut() async throws {

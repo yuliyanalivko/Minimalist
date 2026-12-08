@@ -25,4 +25,9 @@ final class GuestIdManager: GuestIdManaging {
         defaults.set(newGuestId, forKey: key)
         return newGuestId
     }
+    
+    /// Removes the persisted guest ID from UserDefaults.
+    func clearGuestId() {
+        defaults.removeObject(forKey: key)
+    }
 }
