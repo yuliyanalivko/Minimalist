@@ -3,23 +3,32 @@ import SwiftUI
 struct ItemListView: View {
     @State var viewModel: ItemListViewModel
     
+    private let authFlow: AuthFlowCoordinator?
+    
+    init(viewModel: ItemListViewModel, authFlow: AuthFlowCoordinator? = nil) {
+        self.viewModel = viewModel
+        self.authFlow = authFlow
+    }
+    
     var body: some View {
         List {
             ForEach(viewModel.displayedItems, id: \.id) { item in
                 ItemView(
                     item: item,
                     actions: {
-                        Button {
-                            Task {
-                                await viewModel.toggleFavorite(item)
+                        if AppConfigurationManager.isAuthenticated() {
+                            Button {
+                                Task {
+                                    await viewModel.toggleFavorite(item)
+                                }
+                            } label: {
+                                Image.heart
+                                    .font(.AppFont.icon)
+                                    .padding(.leading, 4)
+                                    .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
                             }
-                        } label: {
-                            Image.heart
-                                .font(.AppFont.icon)
-                                .padding(.leading, 4)
-                                .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
                     }
                 )
                 .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 0))

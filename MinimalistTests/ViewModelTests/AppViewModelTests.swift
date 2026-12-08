@@ -16,7 +16,7 @@ struct AppViewModelModelTests {
     func startTheApp_setIsStartedToTrue() async {
         let vm = AppViewModel()
         
-        await vm.startTheApp()
+        vm.startTheApp()
         
         #expect(vm.isStarted)
     }

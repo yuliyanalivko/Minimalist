@@ -137,4 +137,47 @@ struct RealmStoreTests {
         try store.setFavorited(id: "missing", isFavorited: true)
         try store.setAddedToCart(id: "missing", isAddedToCart: true)
     }
+    
+    // MARK: - clearUserSpecificData
+    
+    @Test("Should reset favorited and cart flags on all items")
+    func clearUserSpecificData_resetsFlags() throws {
+        let store = makeStore()
+        
+        var item1 = item
+        item1.isFavorited = true
+        item1.isAddedToCart = true
+        
+        try store.save([item1])
+        try store.save(itemDetails)
+        try store.clearUserSpecificData()
+        
+        let items = try store.getItems()
+        #expect(items.first?.isFavorited == false)
+        #expect(items.first?.isAddedToCart == false)
+        #expect(try store.getFavorites().isEmpty)
+        #expect(try store.getCartItems().isEmpty)
+    }
+    
+    @Test("Should preserve catalog data when clearing user-specific data")
+    func clearUserSpecificData_preservesCatalog() throws {
+        let store = makeStore()
+        
+        try store.save([category])
+        try store.save([item])
+        try store.clearUserSpecificData()
+        
+        #expect(try store.getCategories() == [category])
+        let items = try store.getItems()
+        #expect(items.first?.name == item.name)
+        #expect(items.first?.price == item.price)
+        #expect(items.first?.rating == item.rating)
+    }
+    
+    @Test("Should not throw when store is empty")
+    func clearUserSpecificData_emptyStore_doesNotThrow() throws {
+        let store = makeStore()
+        
+        try #require(store.clearUserSpecificData() == ())
+    }
 }

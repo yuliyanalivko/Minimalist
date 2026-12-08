@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		2F3020062FBDEA50003E8BF7 /* FirebaseAnalytics in Frameworks */ = {isa = PBXBuildFile; productRef = 2F3020052FBDEA50003E8BF7 /* FirebaseAnalytics */; };
 		2F3020082FBDEA50003E8BF7 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 2F3020072FBDEA50003E8BF7 /* FirebaseFirestore */; };
+		2F4EFDA430B6EDFD0074FFC7 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 2F3020092FBDEA50003E8BF7 /* FirebaseAuth */; };
 		2F558FE22FEBDA2E00897942 /* Kingfisher in Frameworks */ = {isa = PBXBuildFile; productRef = 2F558FE12FEBDA2E00897942 /* Kingfisher */; };
 		2FA07DBC300F8F0900884C2D /* RealmSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 2FA07DBB300F8F0900884C2D /* RealmSwift */; };
 		2FA07DE93013582400884C2D /* RealmSwift in Frameworks */ = {isa = PBXBuildFile; productRef = 2FA07DE83013582400884C2D /* RealmSwift */; };
@@ -77,6 +78,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				2F4EFDA430B6EDFD0074FFC7 /* FirebaseAuth in Frameworks */,
 				2FA07DBC300F8F0900884C2D /* RealmSwift in Frameworks */,
 				2FE8EC0D2FC09C80009F2376 /* FirebaseCrashlytics in Frameworks */,
 				2F3020062FBDEA50003E8BF7 /* FirebaseAnalytics in Frameworks */,
@@ -155,6 +157,7 @@
 			packageProductDependencies = (
 				2F3020052FBDEA50003E8BF7 /* FirebaseAnalytics */,
 				2F3020072FBDEA50003E8BF7 /* FirebaseFirestore */,
+				2F3020092FBDEA50003E8BF7 /* FirebaseAuth */,
 				2FE8EC0C2FC09C80009F2376 /* FirebaseCrashlytics */,
 				2FE8EEF42FC43044009F2376 /* FirebaseRemoteConfig */,
 				2F558FE12FEBDA2E00897942 /* Kingfisher */,
@@ -709,6 +712,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 2F3020042FBDEA50003E8BF7 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseFirestore;
+		};
+		2F3020092FBDEA50003E8BF7 /* FirebaseAuth */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 2F3020042FBDEA50003E8BF7 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
 		};
 		2F558FE12FEBDA2E00897942 /* Kingfisher */ = {
 			isa = XCSwiftPackageProductDependency;

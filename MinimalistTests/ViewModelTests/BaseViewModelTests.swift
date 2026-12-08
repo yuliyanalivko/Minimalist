@@ -6,7 +6,8 @@ struct BaseViewModelModelTests {
     
     @Test("errorMessage returns correct message")
     func errorMessage_returnCorrectMessage() {
-        let vm = BaseViewModel()
+        let mockToast = MockToastManager()
+        let vm = BaseViewModel(toastManaging: mockToast)
         let error = TestError.unknownError
 
         vm.setError(error)
@@ -16,7 +17,8 @@ struct BaseViewModelModelTests {
     
     @Test("setError stores passed error")
     func setError_storesError() {
-        let vm = BaseViewModel()
+        let mockToast = MockToastManager()
+        let vm = BaseViewModel(toastManaging: mockToast)
         let error = TestError.unknownError
 
         vm.setError(error)
@@ -26,7 +28,8 @@ struct BaseViewModelModelTests {
     
     @Test("clearError removes current error")
     func clearError_removesError() {
-        let vm = BaseViewModel()
+        let mockToast = MockToastManager()
+        let vm = BaseViewModel(toastManaging: mockToast)
 
         vm.setError(TestError.unknownError)
         vm.clearError()
@@ -45,4 +48,8 @@ private enum TestError: LocalizedError {
             return "Unknown error occured"
         }
     }
+}
+
+final class MockToastManager: ToastManaging {
+    func show(message: String, style: ToastStyle) {}
 }

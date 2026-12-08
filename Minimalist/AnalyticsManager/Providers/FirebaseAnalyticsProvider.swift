@@ -11,6 +11,10 @@ final class FirebaseAnalyticsProvider: AnalyticsTracking {
     func logEvent(_ event: AnalyticsEvent) {
         consumer.logEvent(event)
     }
+    
+    func setUserID(_ userID: String?) {
+        Analytics.setUserID(userID)
+    }
 }
 
 extension Analytics {
@@ -19,6 +23,10 @@ extension Analytics {
     final class Consumer: AnalyticsTracking {
         func logEvent(_ event: AnalyticsEvent) {
             Analytics.logEvent(event.name, parameters: event.parameters)
+        }
+        
+        func setUserID(_ userID: String?) {
+            Analytics.setUserID(userID)
         }
     }
 }

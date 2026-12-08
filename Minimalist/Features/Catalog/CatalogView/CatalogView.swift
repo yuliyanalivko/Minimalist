@@ -3,6 +3,13 @@ import SwiftUI
 struct CatalogView: View {
     @State var viewModel: CatalogViewModel
     
+    private let authFlow: AuthFlowCoordinator?
+    
+    init(viewModel: CatalogViewModel, authFlow: AuthFlowCoordinator? = nil) {
+        self.viewModel = viewModel
+        self.authFlow = authFlow
+    }
+    
     var body: some View {
         NavigationStack(path: $viewModel.router.path) {
             screen(for: .category)
@@ -33,7 +40,7 @@ struct CatalogView: View {
                 }
             
         case .itemDetails(_, let id):
-            ItemDetailsView(id: id, cartService: viewModel.cartService)
+            ItemDetailsView(id: id, cartService: viewModel.cartService, authFlow: authFlow)
                 .navigationTitle(route.title)
         }
     }
@@ -41,7 +48,7 @@ struct CatalogView: View {
     private func itemListView(id: String) -> some View {
         viewModel.updateItemListViewModel(id: id)
         
-        return ItemListView(viewModel: viewModel.itemListViewModel!)
+        return ItemListView(viewModel: viewModel.itemListViewModel!, authFlow: authFlow)
     }
 }
 

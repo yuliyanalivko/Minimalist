@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 import FirebaseRemoteConfig
 import Firebase
+import FirebaseAuth
 import Combine
 
 protocol SDKConfigurator {
@@ -25,9 +26,17 @@ final class AppConfigurationManager {
     private(set) var analyticsManager: AnalyticsManager?
     private(set) var userSettings: UserSettings
     private(set) var swiftDataContainer: ModelContainer?
+    private(set) var authManager: AuthManaging
     
+    /// Current authentication state, forwarded from the auth manager.
+    var authState: AuthState {
+        authManager.authState
+    }
+    
+    /// Sign out the current user and clear local data. Returns true if sign-out succeeded.
+
     private let cacheCleaner: CacheCleaning?
-    
+
     private(set) var isInitialized = false
 
     init(
@@ -35,13 +44,15 @@ final class AppConfigurationManager {
         remoteConfigManager: RemoteConfigManaging = RemoteConfigManager(),
         notificationManager: NotificationManaging = NotificationManager.shared,
         userSettings: UserSettings = UserSettings(),
-        cacheCleaner: CacheCleaning? = nil
+        cacheCleaner: CacheCleaning? = nil,
+        authManager: AuthManaging? = nil
     ) {
         self.firebaseConfigurator = firebaseConfigurator
         self.remoteConfigManager = remoteConfigManager
         self.notificationManager = notificationManager
         self.userSettings = userSettings
         self.cacheCleaner = cacheCleaner
+        self.authManager = authManager ?? AuthManager()
     }
     
     func initializeSDKs() {
@@ -53,11 +64,33 @@ final class AppConfigurationManager {
     func updateAnalyticsManagerProviders(_ providers: [AnalyticsTracking]) {
         analyticsManager?.updateProviders(providers)
     }
+
+    @MainActor
+    func signOut() async throws {
+        try await authManager.signOut()
+        analyticsManager?.providers.forEach { $0.setUserID(nil) }
+        clearUserSpecificData()
+    }
+    
+    private func clearUserSpecificData() {
+        try? RealmStore().clearUserSpecificData()
+        if let container = swiftDataContainer {
+            try? SwiftDataCatalogStore(container: container).clearUserSpecificData()
+        }
+    }
+    
+    /// Helper for checking auth state from views.
+    @MainActor
+    static func isAuthenticated() -> Bool {
+        shared.authManager.isAuthenticated
+    }
     
     private func performInitialization() async {
         registerUserDefaults()
 
         configureFirebase()
+        // Restore any existing auth session after Firebase is configured
+        await authManager.restoreSession()
         
         await remoteConfigManager.fetchAndActivate()
         
@@ -89,6 +122,17 @@ final class AppConfigurationManager {
         }
 #endif
         analyticsManager = AnalyticsManager(providers: providers)
+        
+        // Wire up the live analytics provider for auth operations.
+        if let firstProvider = analyticsManager?.providers.first(where: { type(of: $0) == FirebaseAnalyticsProvider.self }) {
+            authManager.updateAnalyticsProvider(firstProvider)
+        }
+        
+        // Set analytics user ID for any existing session after analytics is configured.
+        if case .signedIn(let user) = authManager.authState {
+            let provider = analyticsManager?.providers.first(where: { type(of: $0) == FirebaseAnalyticsProvider.self })
+            provider?.setUserID(user.uid)
+        }
     }
     
     private func clearCache() {

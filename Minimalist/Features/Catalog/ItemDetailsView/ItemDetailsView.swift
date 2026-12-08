@@ -4,8 +4,11 @@ struct ItemDetailsView: View {
     
     @State private var viewModel: ItemDetailsViewModel
     
-    init(id: String, cartService: CartManaging) {
+    private let authFlow: AuthFlowCoordinator?
+    
+    init(id: String, cartService: CartManaging, authFlow: AuthFlowCoordinator? = nil) {
         _viewModel = State(initialValue: ItemDetailsViewModel(id: id, cartService: cartService))
+        self.authFlow = authFlow
     }
     
     var body: some View {
@@ -79,15 +82,22 @@ struct ItemDetailsView: View {
                 
                 Spacer()
                 
-                Image.heart
-                    .font(.AppFont.icon)
-                    .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
-                    .padding(.trailing, 15)
-                    .onTapGesture {
-                        Task {
-                            await viewModel.toggleFavorite()
+                if AppConfigurationManager.isAuthenticated() {
+                    Image.heart
+                        .font(.AppFont.icon)
+                        .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
+                        .padding(.trailing, 15)
+                        .onTapGesture {
+                            Task {
+                                await viewModel.toggleFavorite()
+                            }
                         }
-                    }
+                } else {
+                    // Spacer to maintain layout when heart is hidden for guests.
+                    Color.clear
+                        .frame(width: 30, height: 0)
+                        .padding(.trailing, 15)
+                }
                 
                 Image.cart
                     .font(.AppFont.icon)

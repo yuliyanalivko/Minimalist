@@ -4,9 +4,9 @@ import Testing
 
 struct CartNetworkServiceTests {
 
-    private func makeService(mockData: Data?, mockError: Error? = nil) -> (CartNetworkService, MockNetworkClient) {
+    private func makeService(mockData: Data?, mockError: Error? = nil, userIdProvider: IdentityProviding? = nil) -> (CartNetworkService, MockNetworkClient) {
         let mockClient = MockNetworkClient(mockData: mockData, mockError: mockError)
-        let service = CartNetworkService(networkClient: mockClient)
+        let service = CartNetworkService(networkClient: mockClient, userIdProvider: userIdProvider)
         service.host = "https://example.com"
         
         return (service, mockClient)

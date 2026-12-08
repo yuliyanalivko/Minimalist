@@ -89,6 +89,34 @@ final class RealmStore: CacheStoring {
         }
     }
     
+    /// Applies a batch of cart-flag updates.
+    ///
+    /// Cached rows get only their flag changed (never the rest of the row, so unrelated
+    /// cached state like `isFavorited` survives). Items the catalog has never cached are
+    /// inserted as snapshots — otherwise a merged item's flag would be silently dropped
+    /// until the catalog happened to cache it.
+    /// - Parameter updates: The flag changes to apply, each paired with its item snapshot.
+    func update(_ updates: [CartFlagUpdate]) throws {
+        for update in updates {
+            let cached: RealmItem? = try databaseManager.get(type: RealmItem.self, id: update.item.id)
+            
+            if cached != nil {
+                try databaseManager.update(type: RealmItem.self, id: update.item.id) { item in
+                    item.isAddedToCart = update.isAddedToCart
+                }
+            } else {
+                let entity = update.item.toRealm()
+                entity.isAddedToCart = update.isAddedToCart
+                try databaseManager.save(entity)
+            }
+            
+            // Details rows are richer than item snapshots; only flag them when already cached.
+            try databaseManager.update(type: RealmItemDetails.self, id: update.item.id) { details in
+                details.isAddedToCart = update.isAddedToCart
+            }
+        }
+    }
+    
     
     /// Fetches stored cart items from the Realm database and maps them to domain models.
     /// - Returns: An array of `Item` domain objects marked as added to cart.
@@ -97,6 +125,28 @@ final class RealmStore: CacheStoring {
             .filter(\.isAddedToCart)
         
         return entities.map { Item(from: $0) }
+    }
+    
+    /// Resets per-user flags on all cached items and details rows.
+    ///
+    /// Preserves catalog data (categories, item metadata); only clears `isFavorited`
+    /// and `isAddedToCart` flags so favorites and cart state do not leak between accounts.
+    func clearUserSpecificData() throws {
+        let items = try databaseManager.get(type: RealmItem.self, sort: .name)
+        for item in items {
+            try databaseManager.update(type: RealmItem.self, id: item.id) { i in
+                i.isFavorited = false
+                i.isAddedToCart = false
+            }
+        }
+        
+        let details = try databaseManager.get(type: RealmItemDetails.self, sort: .name)
+        for detail in details {
+            try databaseManager.update(type: RealmItemDetails.self, id: detail.id) { d in
+                d.isFavorited = false
+                d.isAddedToCart = false
+            }
+        }
     }
 }
 

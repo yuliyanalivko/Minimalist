@@ -83,6 +83,7 @@ struct ItemListViewModelTests {
         let vm = makeViewModel(analyticsManager: analyticsManager)
 
         vm.allItems = items
+        vm.isAuthenticatedOverride = true
         await vm.toggleFavorite(vm.allItems[0])
 
         #expect(vm.allItems[0].isFavorited)
@@ -106,6 +107,7 @@ struct ItemListViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let vm = makeViewModel(analyticsManager: analyticsManager)
         vm.allItems = items
+        vm.isAuthenticatedOverride = true
         vm.allItems[0].isFavorited = true
 
         await vm.toggleFavorite(vm.allItems[0])
