@@ -55,4 +55,25 @@ struct MinimalistErrorTests {
         
         #expect(error.errorDescription == "Something went wrong. Please try again.")
     }
+
+    @Test(
+        "Should return the status-specific message for NetworkHTTPError",
+        arguments: [
+            (401, "Your session has expired. Please sign in again."),
+            (403, "You don't have permission to perform this action."),
+            (500, "The server returned an unexpected response. Please try again later."),
+        ]
+    )
+    func networkHTTPError_returnCorrectMessage(statusCode: Int, expectedMessage: String) {
+        let error = MinimalistError.networkError(error: NetworkHTTPError(statusCode: statusCode))
+        
+        #expect(error.errorDescription == expectedMessage)
+    }
+
+    @Test("Should flag only 401 as unauthorized on NetworkHTTPError")
+    func networkHTTPError_isUnauthorized() {
+        #expect(NetworkHTTPError(statusCode: 401).isUnauthorized == true)
+        #expect(NetworkHTTPError(statusCode: 403).isUnauthorized == false)
+        #expect(NetworkHTTPError(statusCode: 500).isUnauthorized == false)
+    }
 }

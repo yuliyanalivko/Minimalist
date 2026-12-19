@@ -52,7 +52,25 @@ final class AppConfigurationManager {
         self.notificationManager = notificationManager
         self.userSettings = userSettings
         self.cacheCleaner = cacheCleaner
-        self.authManager = authManager ?? AuthManager()
+        let resolvedAuthManager = authManager ?? AuthManager()
+        self.authManager = resolvedAuthManager
+
+        // Centralize sign-out side effects so *every* path out of a signed-in state
+        // (interactive, remote invalidation, 401) clears per-user cached data — not just
+        // the interactive Settings button. The hooks only fire on a real signed-out
+        // transition, never for a launch that resolves to guest.
+        if let concreteAuthManager = resolvedAuthManager as? AuthManager {
+            concreteAuthManager.onDidSignOut = { [weak self] in
+                Task { @MainActor in
+                    self?.clearUserSpecificData()
+                }
+            }
+            concreteAuthManager.onForcedSignOut = { message in
+                Task { @MainActor in
+                    ToastManager.shared.show(message: message, style: .info)
+                }
+            }
+        }
     }
     
     func initializeSDKs() {
@@ -69,7 +87,9 @@ final class AppConfigurationManager {
     func signOut() async throws {
         try await authManager.signOut()
         analyticsManager?.providers.forEach { $0.setUserID(nil) }
-        clearUserSpecificData()
+        // Per-user cache cleanup is handled by `AuthManager.onDidSignOut`, which fires on
+        // every transition out of a signed-in state — including this interactive sign-out —
+        // so it is intentionally not repeated here.
     }
     
     private func clearUserSpecificData() {

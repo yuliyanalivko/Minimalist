@@ -210,6 +210,22 @@ struct CheckoutViewModelTests {
         #expect(vm.zipcodeField.state == .invalid("ZIP code is required"))
     }
     
+    @Test("Should silently skip submission when signed out (guests are gated at the cart footer)")
+    func onSubmit_notAuthenticated_doesNotSubmit() async {
+        let (vm, mockClient) = makeViewModel()
+        fillValidForm(vm)
+        vm.isAuthenticatedOverride = false
+
+        await vm.onSubmit()
+
+        // The silent defense-in-depth guard must block the order. The form itself is
+        // valid, so nothing is marked invalid — the guest simply cannot submit.
+        #expect(mockClient.lastRequest == nil)
+        #expect(vm.showAlert == false)
+        #expect(vm.isLoading == false)
+        #expect(vm.error == nil)
+    }
+
     @Test("Should submit the order, show an alert, and log a purchase event")
     func onSubmit_success_showsAlertAndLogsPurchase() async throws {
         let consumer = MockAnalyticsConsumer()

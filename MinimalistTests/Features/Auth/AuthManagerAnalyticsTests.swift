@@ -70,7 +70,7 @@ struct AuthManagerAnalyticsUserTrackingTests {
         
         try? await manager.signOut()
         
-        #expect(manager.authState == .signedOut)
+        #expect(manager.authState == .guest)
     }
     
     @Test("MockAuthManager updateAnalyticsProvider is tracked")

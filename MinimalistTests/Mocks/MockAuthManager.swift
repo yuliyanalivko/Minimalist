@@ -2,7 +2,7 @@ import Foundation
 @testable import Minimalist
 
 final class MockAuthManager: AuthManaging {
-    var authState: AuthState = .signedOut
+    var authState: AuthState = .guest
     var isAuthenticated: Bool {
         if case .signedIn = authState { return true }
         return false
@@ -23,7 +23,7 @@ final class MockAuthManager: AuthManaging {
     func restoreSession() async {
         restoreSessionCalled = true
         if let error = shouldRestoreError {
-            authState = .signedOut
+            authState = .guest
         }
     }
 
@@ -32,7 +32,7 @@ final class MockAuthManager: AuthManaging {
         if let error = shouldSignInError {
             throw error
         }
-        authState = .signedIn(user: User(uid: "mock-uid", email: email))
+        authState = .signedIn(user: UserProfile(uid: "mock-uid", email: email))
     }
 
     func signUp(email: String, password: String, name: String) async throws {
@@ -40,7 +40,7 @@ final class MockAuthManager: AuthManaging {
         if let error = shouldSignUpError {
             throw error
         }
-        authState = .signedIn(user: User(uid: "mock-uid", email: email, name: name))
+        authState = .signedIn(user: UserProfile(uid: "mock-uid", email: email, name: name))
     }
 
     func signOut() async throws {
@@ -48,7 +48,7 @@ final class MockAuthManager: AuthManaging {
         if let error = shouldSignOutError {
             throw error
         }
-        authState = .signedOut
+        authState = .guest
     }
     
     func updateAnalyticsProvider(_ provider: (any AnalyticsTracking)?) {

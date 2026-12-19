@@ -94,10 +94,10 @@ class CheckoutViewModel: RoutableViewModel<CartRouter> {
     }
     
     func onSubmit() async {
-        guard isAuthenticated else {
-            showToast(message: "Sign in to place an order", style: .info)
-            return
-        }
+        // Defense-in-depth: the cart footer presents sign-in for guests before checkout
+        // is reachable, and any sign-out pops the cart stack. If this guard ever fires,
+        // the UI gating regressed — stay silent rather than masking it with a toast.
+        guard isAuthenticated else { return }
         
         validateForm()
                 

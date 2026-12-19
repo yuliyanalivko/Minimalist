@@ -18,11 +18,11 @@ final class AuthManagerTests: XCTestCase {
 
     func testRestoreSessionWhenNoUser() async {
         // In the test bundle Firebase is not configured, so restoreSession()
-        // must degrade gracefully to .signedOut instead of crashing.
+        // must degrade gracefully to .guest instead of crashing.
         let manager = AuthManager()
         await manager.restoreSession()
-        guard case .signedOut = manager.authState else {
-            XCTFail("Auth state should be .signedOut when no Firebase user")
+        guard case .guest = manager.authState else {
+            XCTFail("Auth state should be .guest when no Firebase user")
             return
         }
     }

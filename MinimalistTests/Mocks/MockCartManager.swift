@@ -13,6 +13,9 @@ final class MockCartManager: CartManaging {
     var mergeGuestCartError: Error?
     private(set) var loadCartItemsCallCount = 0
     private(set) var getCartItemsCallCount = 0
+    /// When set, `getCartItems()` finishes with this error and yields nothing —
+    /// simulates a failed reload (offline / rejecting backend).
+    var getCartItemsError: Error?
     
     init(items: [Item] = []) {
         self.items = items
@@ -26,6 +29,11 @@ final class MockCartManager: CartManaging {
         getCartItemsCallCount += 1
         let (stream, continuation) = AsyncThrowingStream<[Item], any Error>.makeStream()
         
+        if let getCartItemsError {
+            continuation.finish(throwing: getCartItemsError)
+            return stream
+        }
+        
         continuation.yield([item, item2])
         
         continuation.finish()
@@ -34,8 +42,12 @@ final class MockCartManager: CartManaging {
     }
     
     func addToCart(id: String) async throws {}
-    
+
     func removeFromCart(id: String) async throws {}
+
+    func clearItems() {
+        items = []
+    }
     
     func mergeGuestCart(guestID: String, accountID: String) async throws {
         mergeGuestCartCalls.append((guestID, accountID))

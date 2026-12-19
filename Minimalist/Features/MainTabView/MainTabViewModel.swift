@@ -95,25 +95,35 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
     
     /// Reacts to an authentication state transition
     ///
-    /// - signedOut → signedIn (interactive login, not session restore): merge the persisted
+    /// - guest → signedIn (interactive login, not session restore): merge the persisted
     ///   guest cart into the account cart. A failed merge surfaces as a toast
     ///   but never aborts the subsequent account reload.
-    /// - → signedOut: drop cached favorites (guests have no favorites) and reload the cart,
-    ///   which now resolves under the guest identity via `IdentityProvider`.
+    /// - → guest: drop cached favorites (guests have no favorites), zero the cart's
+    ///   in-memory list / selection / badge, and reload the cart, which now resolves
+    ///   under the guest identity via `IdentityProvider`. Zeroing first guarantees a
+    ///   *failed* reload cannot leave the previous identity's cart on screen — the list
+    ///   is only reassigned when the stream yields, and a failing stream never yields.
     ///
     /// One `fetchCartItems()` refreshes everything: it streams through `CartService`, whose
     /// stream side effect updates `cartService.items` (and therefore the cart badge), so a
     /// separate `loadCartItems()` here would just re-fetch the same endpoint.
     /// The visible cart list is refreshed because dismissing the auth sheet does not retrigger
     /// the list's `.task`, so it would otherwise keep showing the previous identity's items.
+    ///
+    /// The catalog needs no work here: its screens re-fetch on appearance (`.task`) and on an
+    /// auth-state change (`.onChange` in `ItemListView` / `ItemDetailsView`), so per-user
+    /// `isFavorited` / `isAddedToCart` flags never leak between accounts. Per-user *cached*
+    /// flags are cleared by `AuthManager.onDidSignOut` on every sign-out transition.
     func handleAuthChange(from oldState: AuthState, to newState: AuthState) async {
         switch newState {
         case .signedIn(let user):
             // Only merge on an interactive login; a restored launch session must not re-merge
             // a guest cart the user already merged (or skipped) earlier.
-            if oldState == .signedOut {
+            if oldState == .guest {
                 // The guest UUID persists in UserDefaults independently of auth state,
-                // so it is still recoverable after the identity flipped.
+                // so it is still recoverable after the identity flipped. `AuthManager.signUp`
+                // deliberately does NOT clear it before this runs, so the real guest cart
+                // (not a freshly generated empty id) is what gets merged and drained.
                 do {
                     try await cartService.mergeGuestCart(guestID: guestIdManager.currentGuestId, accountID: user.uid)
                 } catch {
@@ -126,7 +136,7 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
             
             await cartViewModel.cartListViewModel.fetchCartItems()
             
-        case .signedOut:
+        case .guest:
             // NavigationStacks persist across tab switches because the routers live here, so a
             // deep-linked favorites item details or cart checkout screen would reappear on top of
             // the gated roots after sign-out. Pop both gated tabs back to their root: Favorites
@@ -134,6 +144,9 @@ class MainTabViewModel: BaseViewModel, TabBarDataModel {
             favoritesRouter.path = NavigationPath()
             cartRouter.path = NavigationPath()
             favoritesViewModel.favoriteListViewModel.allItems = []
+            cartViewModel.cartListViewModel.allItems = []
+            cartViewModel.cartListViewModel.selectedIds = []
+            cartService.clearItems()
             await cartViewModel.cartListViewModel.fetchCartItems()
             
         case .restoring:

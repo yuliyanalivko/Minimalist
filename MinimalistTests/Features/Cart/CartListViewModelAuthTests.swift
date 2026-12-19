@@ -39,7 +39,7 @@ struct CartListViewModelAuthTests {
         #expect(vm.isAuthenticated)
     }
 
-    @Test("handleBuyButtonClick with isAuthenticatedOverride false does not navigate and shows toast")
+    @Test("handleBuyButtonClick with isAuthenticatedOverride false does not navigate")
     func handleBuyButtonClick_notAuthenticated_doesNotNavigate() {
         let (vm, _) = makeViewModel()
         vm.allItems = [item]

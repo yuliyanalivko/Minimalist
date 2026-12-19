@@ -68,6 +68,14 @@ struct ItemDetailsView: View {
         .task {
             await viewModel.fetchItemDetails()
         }
+        // Re-fetch when the identity changes so `isFavorited` / `isAddedToCart` never keep
+        // showing the previous account's state (e.g. a forced sign-out while this screen
+        // stays on screen, where `.task` would not re-run).
+        .onChange(of: AppConfigurationManager.shared.authState) { _, _ in
+            Task {
+                await viewModel.fetchItemDetails()
+            }
+        }
         .refreshable {
             await viewModel.fetchItemDetails()
         }

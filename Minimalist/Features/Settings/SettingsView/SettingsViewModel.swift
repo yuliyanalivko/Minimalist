@@ -22,6 +22,18 @@ class SettingsViewModel: RoutableViewModel<SettingsRouter> {
         }
         return user.email
     }
+
+    /// The display name of the current user, or `nil` if not signed in
+    /// or no name was collected/persisted.
+    var userName: String? {
+        guard case .signedIn(let user) = AppConfigurationManager.shared.authState else {
+            return nil
+        }
+        guard let name = user.name, !name.isEmpty else {
+            return nil
+        }
+        return name
+    }
     
     /// Sign out the current user.
     func signOut() {

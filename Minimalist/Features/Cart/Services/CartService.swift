@@ -15,10 +15,16 @@ protocol CartManaging {
     ///   - guestID: The guest identity whose cart should be drained.
     ///   - accountID: The signed-in account identity receiving the items.
     func mergeGuestCart(guestID: String, accountID: String) async throws
+
+    /// Clears the in-memory items (and the badge count derived from them).
+    /// Default no-op lets lightweight conformers opt out. Invoked on the transition to
+    /// guest so a failed cart reload cannot leave the previous identity's cart on screen.
+    func clearItems()
 }
 
 extension CartManaging {
     func mergeGuestCart(guestID: String, accountID: String) async throws {}
+    func clearItems() {}
 }
 
 @Observable
@@ -70,6 +76,10 @@ final class CartService: CartManaging {
     func removeFromCart(id: String) async throws {
         try await dataCoordinator.removeFromCart(id: id)
         items.removeAll { $0.id == id }
+    }
+
+    func clearItems() {
+        items = []
     }
     
     /// Merges the guest cart (fetched under `guestID`) into the account cart (`accountID`).

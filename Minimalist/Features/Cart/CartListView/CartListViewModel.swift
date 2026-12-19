@@ -106,10 +106,9 @@ class CartListViewModel: RoutableViewModel<CartRouter> {
     }
     
     func handleBuyButtonClick() {
-        guard isAuthenticated else {
-            showToast(message: "Sign in to checkout", style: .info)
-            return
-        }
+        // Defense-in-depth: the footer button presents sign-in for guests and only calls
+        // this when authenticated. Silent guard — the view layer owns the routing.
+        guard isAuthenticated else { return }
         router.navigate(to: CartRoute.checkout(items: selectedItems))
         logBeginCheckoutEvent()
     }

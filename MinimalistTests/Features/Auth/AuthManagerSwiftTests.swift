@@ -19,13 +19,13 @@ struct AuthManagerSwiftTests {
     func signOut_noFirebase_degradesGracefully() async {
         let manager = AuthManager()
         try? await manager.signOut()
-        #expect(manager.authState == .signedOut)
+        #expect(manager.authState == .guest)
     }
 
     @Test("isAuthenticated is true when authState is signedIn")
     func isAuthenticated_signedIn_returnsTrue() async {
         let mockAuth = MockAuthManager()
-        mockAuth.authState = .signedIn(user: User(uid: "123", email: "test@example.com"))
+        mockAuth.authState = .signedIn(user: UserProfile(uid: "123", email: "test@example.com"))
         #expect(mockAuth.isAuthenticated)
     }
 }

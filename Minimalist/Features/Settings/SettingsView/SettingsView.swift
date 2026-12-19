@@ -47,6 +47,16 @@ struct SettingsView: View {
         List {
             if viewModel.isAuthenticated {
                 Section("Account") {
+                    if let name = viewModel.userName {
+                        HStack {
+                            Text("Hi, \(name)")
+                                .font(.AppFont.body)
+                                .foregroundStyle(Color.AppColor.textPrimary)
+
+                            Spacer()
+                        }
+                    }
+
                     HStack {
                         Label(
                             viewModel.userEmail ?? "", 
