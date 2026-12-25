@@ -2,8 +2,9 @@ import SwiftUI
 
 enum SettingsRoute: Routable {
     case settings
-    case devTools
     case storage
+    case devTools
+    case signIn
     
     var title: String {
         switch self {
@@ -16,6 +17,8 @@ enum SettingsRoute: Routable {
         case .storage:
             "Data and Storage"
             
+        case .signIn:
+            "Sign in"
         }
     }
 }

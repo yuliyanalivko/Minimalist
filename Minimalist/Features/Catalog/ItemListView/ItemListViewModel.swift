@@ -12,6 +12,14 @@ class ItemListViewModel: RoutableViewModel<CatalogRouter> {
     
     var appliedFilterState: FilterState?
     
+    /// Override for testing. When nil, checks `AppConfigurationManager`.
+    var isAuthenticatedOverride: Bool?
+    
+    /// Check if the current user is authenticated.
+    var isAuthenticated: Bool {
+        isAuthenticatedOverride ?? AppConfigurationManager.shared.authManager.isAuthenticated
+    }
+
     var displayedItems: [Item] {
         var items = allItems.filtered(by: searchText, key: \.name)
         
@@ -75,7 +83,7 @@ class ItemListViewModel: RoutableViewModel<CatalogRouter> {
         self.categoryId = categoryId
         self.catalogDataCoordinator = catalogDataCoordinator
         self.favoritesDataCoordinator = favoritesDataCoordinator
-        super.init(router: router, analyticsManager: analyticsManager)        
+        super.init(router: router, analyticsManager: analyticsManager)
     }
     
     func fetchItems() async {
@@ -98,6 +106,8 @@ class ItemListViewModel: RoutableViewModel<CatalogRouter> {
     }
     
     func toggleFavorite(_ item: Item) async {
+        guard isAuthenticated else { return }
+        
         if let index = allItems.firstIndex(where: { $0.id == item.id }) {
             do {
                 allItems[index].isFavorited.toggle()

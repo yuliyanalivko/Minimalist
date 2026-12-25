@@ -197,6 +197,7 @@ struct CheckoutViewModelTests {
     @Test("Should not create an order when the form is invalid")
     func onSubmit_invalidForm_doesNotCreateOrder() async {
         let (vm, mockClient) = makeViewModel()
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         
@@ -209,6 +210,22 @@ struct CheckoutViewModelTests {
         #expect(vm.zipcodeField.state == .invalid("ZIP code is required"))
     }
     
+    @Test("Should silently skip submission when signed out (guests are gated at the cart footer)")
+    func onSubmit_notAuthenticated_doesNotSubmit() async {
+        let (vm, mockClient) = makeViewModel()
+        fillValidForm(vm)
+        vm.isAuthenticatedOverride = false
+
+        await vm.onSubmit()
+
+        // The silent defense-in-depth guard must block the order. The form itself is
+        // valid, so nothing is marked invalid — the guest simply cannot submit.
+        #expect(mockClient.lastRequest == nil)
+        #expect(vm.showAlert == false)
+        #expect(vm.isLoading == false)
+        #expect(vm.error == nil)
+    }
+
     @Test("Should submit the order, show an alert, and log a purchase event")
     func onSubmit_success_showsAlertAndLogsPurchase() async throws {
         let consumer = MockAnalyticsConsumer()
@@ -216,6 +233,7 @@ struct CheckoutViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let (vm, mockClient) = makeViewModel(analyticsManager: analyticsManager)
         fillValidForm(vm)
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         
@@ -256,6 +274,7 @@ struct CheckoutViewModelTests {
     func onSubmit_networkFailure_setsError() async {
         let (vm, _) = makeViewModel(mockError: URLError(.badServerResponse))
         fillValidForm(vm)
+        vm.isAuthenticatedOverride = true
         
         await vm.onSubmit()
         

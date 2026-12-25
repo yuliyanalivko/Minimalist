@@ -4,8 +4,11 @@ struct ItemDetailsView: View {
     
     @State private var viewModel: ItemDetailsViewModel
     
-    init(id: String, cartService: CartManaging) {
+    private let authFlow: AuthFlowCoordinator?
+    
+    init(id: String, cartService: CartManaging, authFlow: AuthFlowCoordinator? = nil) {
         _viewModel = State(initialValue: ItemDetailsViewModel(id: id, cartService: cartService))
+        self.authFlow = authFlow
     }
     
     var body: some View {
@@ -65,6 +68,14 @@ struct ItemDetailsView: View {
         .task {
             await viewModel.fetchItemDetails()
         }
+        // Re-fetch when the identity changes so `isFavorited` / `isAddedToCart` never keep
+        // showing the previous account's state (e.g. a forced sign-out while this screen
+        // stays on screen, where `.task` would not re-run).
+        .onChange(of: AppConfigurationManager.shared.authState) { _, _ in
+            Task {
+                await viewModel.fetchItemDetails()
+            }
+        }
         .refreshable {
             await viewModel.fetchItemDetails()
         }
@@ -79,15 +90,22 @@ struct ItemDetailsView: View {
                 
                 Spacer()
                 
-                Image.heart
-                    .font(.AppFont.icon)
-                    .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
-                    .padding(.trailing, 15)
-                    .onTapGesture {
-                        Task {
-                            await viewModel.toggleFavorite()
+                if AppConfigurationManager.isAuthenticated() {
+                    Image.heart
+                        .font(.AppFont.icon)
+                        .foregroundStyle(item.isFavorited ? Color.AppColor.primary : Color.AppColor.backgroundSecondary)
+                        .padding(.trailing, 15)
+                        .onTapGesture {
+                            Task {
+                                await viewModel.toggleFavorite()
+                            }
                         }
-                    }
+                } else {
+                    // Spacer to maintain layout when heart is hidden for guests.
+                    Color.clear
+                        .frame(width: 30, height: 0)
+                        .padding(.trailing, 15)
+                }
                 
                 Image.cart
                     .font(.AppFont.icon)

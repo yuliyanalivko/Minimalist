@@ -4,9 +4,9 @@ import Testing
 
 struct CatalogNetworkServiceTests {
 
-    private func makeService(mockData: Data?, mockError: Error? = nil) -> (CatalogNetworkService, MockNetworkClient) {
+    private func makeService(mockData: Data?, mockError: Error? = nil, userIdProvider: IdentityProviding? = nil) -> (CatalogNetworkService, MockNetworkClient) {
         let mockClient = MockNetworkClient(mockData: mockData, mockError: mockError)
-        let service = CatalogNetworkService(networkClient: mockClient)
+        let service = CatalogNetworkService(networkClient: mockClient, userIdProvider: userIdProvider)
         service.host = "https://example.com"
         return (service, mockClient)
     }
@@ -48,14 +48,15 @@ struct CatalogNetworkServiceTests {
     @Test("Should call api/v1/item/details with id query and User-ID header")
     func getItemDetails_useCorrectEndpoint() async throws {
         let json = mockItemDetails.data(using: .utf8)!
-        let (service, mockClient) = makeService(mockData: json)
+        let mockProvider = MockIdentityProvider(userID: "test-user-456")
+        let (service, mockClient) = makeService(mockData: json, userIdProvider: mockProvider)
 
         _ = try await service.getItemDetails(id: "item-1")
 
         #expect(mockClient.lastRequest?.httpMethod == "GET")
         #expect(mockClient.lastRequest?.url?.path == "/api/v1/item/details")
         #expect(mockClient.lastRequest?.url?.query?.contains("id=item-1") == true)
-        #expect(mockClient.lastRequest?.value(forHTTPHeaderField: "User-ID") == "9b7135f6-c435-4b37-8456-bcb9c812b128")
+        #expect(mockClient.lastRequest?.value(forHTTPHeaderField: "User-ID") == "test-user-456")
     }
 
     @Test("Should forward the network error when the client fails")

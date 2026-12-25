@@ -17,6 +17,10 @@ class BaseDataCoordinator {
             return .networkError(error: error)
         }
         
+        if error is NetworkHTTPError {
+            return .networkError(error: error)
+        }
+        
         return .unknown
     }
 }

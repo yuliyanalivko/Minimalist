@@ -4,6 +4,14 @@ import SwiftUI
 class CheckoutViewModel: RoutableViewModel<CartRouter> {
     var showAlert: Bool = false
     
+    /// Override for testing. When nil, checks `AppConfigurationManager`.
+    var isAuthenticatedOverride: Bool?
+    
+    /// Check if the current user is authenticated.
+    var isAuthenticated: Bool {
+        isAuthenticatedOverride ?? AppConfigurationManager.shared.authManager.isAuthenticated
+    }
+
     var totalPrice: Double {
         items.reduce(0) { $0 + $1.price }
     }
@@ -64,7 +72,7 @@ class CheckoutViewModel: RoutableViewModel<CartRouter> {
     ) {
         self.items = items
         self.orderDataCoordinator = orderDataCoordinator
- 
+
         super.init(router: router, analyticsManager: analyticsManager)
     }
     
@@ -86,6 +94,11 @@ class CheckoutViewModel: RoutableViewModel<CartRouter> {
     }
     
     func onSubmit() async {
+        // Defense-in-depth: the cart footer presents sign-in for guests before checkout
+        // is reachable, and any sign-out pops the cart stack. If this guard ever fires,
+        // the UI gating regressed — stay silent rather than masking it with a toast.
+        guard isAuthenticated else { return }
+        
         validateForm()
                 
         guard isFormValid else {

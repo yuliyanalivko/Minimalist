@@ -3,6 +3,13 @@ import SwiftUI
 struct CartListView: View {
     @State var viewModel: CartListViewModel
     
+    private let authFlow: AuthFlowCoordinator?
+    
+    init(viewModel: CartListViewModel, authFlow: AuthFlowCoordinator? = nil) {
+        self.viewModel = viewModel
+        self.authFlow = authFlow
+    }
+    
     var body: some View {
         List(selection: $viewModel.selectedIds) {
             ForEach(viewModel.displayedItems, id: \.id) { item in
@@ -93,8 +100,13 @@ struct CartListView: View {
             .defaultHorizontalScreenPadding()
             
             Button {
+                if AppConfigurationManager.isAuthenticated() {
+                    viewModel.handleBuyButtonClick()
+                } else {
+                    authFlow?.presentSignIn()
+                }
             } label: {
-                Text("Buy")
+                Text(AppConfigurationManager.isAuthenticated() ? "Buy" : "Sign in to checkout")
                     .frame(maxWidth: .infinity)
                     .textCase(.uppercase)
             }

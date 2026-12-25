@@ -1,6 +1,6 @@
 import SwiftUI
 
-@Observable
+@Observable @MainActor
 class CartViewModel: RoutableViewModel<CartRouter> {
     let cartService: CartManaging
     var cartListViewModel: CartListViewModel
@@ -8,14 +8,13 @@ class CartViewModel: RoutableViewModel<CartRouter> {
 
     init(
         router: CartRouter,
-        cartService: CartManaging = CartService(),
-        analyticsManager: AnalyticsManager? = nil
+        cartService: CartManaging? = nil,
+        analyticsManager: AnalyticsManager? = nil,
     ) {
-        self.cartService = cartService
-        cartListViewModel = CartListViewModel(router: router, cartService: cartService, analyticsManager: analyticsManager)
+        self.cartService = cartService ?? CartService()
+        cartListViewModel = CartListViewModel(router: router, cartService: cartService ?? CartService(), analyticsManager: analyticsManager)
         super.init(router: router, analyticsManager: analyticsManager)
     }
-    
     func updateCheckoutViewModel(items: [Item]) {
         guard let checkoutViewModel else {
             checkoutViewModel = CheckoutViewModel(router: router, items: items)
@@ -27,14 +26,12 @@ class CartViewModel: RoutableViewModel<CartRouter> {
             checkoutViewModel.updateItems(items: items)
         }
     }
-    
     func trackCartScreen() {
         logEvent(AnalyticsEvent(
             name: .screenView,
             parameters: [.screenName: CartRoute.cart.title]
         ))
     }
-    
     func logCartListSearchEvent() {
         cartListViewModel.logSearchEvent()
     }

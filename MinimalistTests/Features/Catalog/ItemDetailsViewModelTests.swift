@@ -75,6 +75,7 @@ struct ItemDetailsViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let vm = makeViewModel(analyticsManager: analyticsManager)
         vm.itemDetails = item
+        vm.isAuthenticatedOverride = true
 
         await vm.toggleFavorite()
 
@@ -102,6 +103,7 @@ struct ItemDetailsViewModelTests {
         var favoritedItem = item
         favoritedItem.isFavorited = true
         vm.itemDetails = favoritedItem
+        vm.isAuthenticatedOverride = true
 
         await vm.toggleFavorite()
 
@@ -127,6 +129,7 @@ struct ItemDetailsViewModelTests {
         let analyticsManager = AnalyticsManager(providers: [provider])
         let vm = makeViewModel(analyticsManager: analyticsManager)
         vm.itemDetails = item
+        vm.isAuthenticatedOverride = true
 
         await vm.toggleCart()
 

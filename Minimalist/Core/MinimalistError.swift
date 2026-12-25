@@ -30,6 +30,10 @@ enum MinimalistError: Error, LocalizedError {
     }
     
     private func networkErrorDescription(error: Error) -> String {
+        if let httpError = error as? NetworkHTTPError {
+            return httpError.errorDescription ?? "Something went wrong. Please try again."
+        }
+        
         guard let urlError = error as? URLError else {
             return "Something went wrong. Please try again."
         }

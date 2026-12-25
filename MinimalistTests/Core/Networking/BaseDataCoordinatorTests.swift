@@ -35,6 +35,17 @@ struct BaseDataCoordinatorTests {
         #expect(result.isNetworkError)
     }
 
+    @Test("Should map NetworkHTTPError to MinimalistError.networkError")
+    func convert_networkHTTPError_returnsNetworkError() {
+        let coordinator = BaseDataCoordinator()
+        let httpError = NetworkHTTPError(statusCode: 401)
+        
+        let result = coordinator.convert(error: httpError)
+        
+        #expect(result.isNetworkError)
+        #expect(result.errorDescription == "Your session has expired. Please sign in again.")
+    }
+
     @Test("Should map any unhandled generic error to MinimalistError.unknown")
     func convert_genericError_returnsUnknownError() {
         let coordinator = BaseDataCoordinator()

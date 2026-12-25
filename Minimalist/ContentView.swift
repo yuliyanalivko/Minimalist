@@ -9,7 +9,7 @@ struct ContentView: View {
     
     var body: some View {
         if configurationManager.isInitialized && viewModel.isStarted {
-            MainTabView()
+            MainTabView(authFlow: AuthFlowCoordinator())
         } else {
             HomeView(viewModel: viewModel, showStartButton: configurationManager.isInitialized)
         }

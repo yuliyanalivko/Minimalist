@@ -4,9 +4,9 @@ import Testing
 
 struct FavoritesNetworkServiceTests {
 
-    private func makeService(mockData: Data?, mockError: Error? = nil) -> (FavoritesNetworkService, MockNetworkClient) {
+    private func makeService(mockData: Data?, mockError: Error? = nil, userIdProvider: IdentityProviding? = nil) -> (FavoritesNetworkService, MockNetworkClient) {
         let mockClient = MockNetworkClient(mockData: mockData, mockError: mockError)
-        let service = FavoritesNetworkService(networkClient: mockClient)
+        let service = FavoritesNetworkService(networkClient: mockClient, userIdProvider: userIdProvider)
         service.host = "https://example.com"
         
         return (service, mockClient)

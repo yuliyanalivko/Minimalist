@@ -3,7 +3,13 @@ import SwiftUI
 struct MainTabView: View {
     @Environment(\.scenePhase) var scenePhase
 
-    let viewModel: MainTabViewModel = MainTabViewModel()
+    @State private var viewModel: MainTabViewModel
+    @State private var authFlow = AuthFlowCoordinator()
+    
+    init(authFlow: AuthFlowCoordinator? = nil) {
+        self._authFlow = State(initialValue: authFlow ?? AuthFlowCoordinator())
+        self._viewModel = State(initialValue: MainTabViewModel())
+    }
 
     var body: some View {
         ZStack {
@@ -19,10 +25,35 @@ struct MainTabView: View {
                 }
             }
             .ignoresSafeArea(.keyboard)
-            
         }
         .toast()
         .tint(.AppColor.primary)
+        
+        // Auth sheet with cross-wired callbacks (fixes issues 3 & 4).
+        .sheet(item: $authFlow.activeSheet) { sheet in
+            switch sheet {
+            case .signIn:
+                SignInView(
+                    onPresentSignUp: { authFlow.presentSignUp() },
+                    onSuccessDismiss: { authFlow.dismiss() }
+                )
+                
+            case .signUp:
+                SignUpView(
+                    onPresentSignIn: { authFlow.presentSignIn() },
+                    onSuccessDismiss: { authFlow.dismiss() }
+                )
+            }
+        }
+        
+        .onChange(of: AppConfigurationManager.shared.authState) { oldState, newState in
+            if case .signedIn = newState {
+                authFlow.dismiss()
+            }
+            Task {
+                await viewModel.handleAuthChange(from: oldState, to: newState)
+            }
+        }
         .task {
             await viewModel.loadCartItems()
         }
@@ -46,11 +77,11 @@ struct MainTabView: View {
         case 0:
             CatalogView(viewModel: viewModel.catalogViewModel)
         case 1:
-            FavoritesView(viewModel: viewModel.favoritesViewModel)
+            FavoritesView(viewModel: viewModel.favoritesViewModel, authFlow: authFlow)
         case 2:
-            CartView(viewModel: viewModel.cartViewModel)
+            CartView(viewModel: viewModel.cartViewModel, authFlow: authFlow)
         case 3:
-            SettingsView(viewModel: viewModel.settingsViewModel)
+            SettingsView(viewModel: viewModel.settingsViewModel, authFlow: authFlow)
         default:
             Text(viewModel.selectedItem?.title ?? "")
         }

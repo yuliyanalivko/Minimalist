@@ -6,6 +6,7 @@ import SwiftUI
     private(set) var error: Error?
     
     private let analyticsManager: AnalyticsManager?
+    private let toastManaging: ToastManaging
     
     var errorMessage: String? {
         error?.localizedDescription
@@ -13,8 +14,10 @@ import SwiftUI
     
     init(
         analyticsManager: AnalyticsManager? = nil,
+        toastManaging: ToastManaging = ToastManager.shared,
     ) {
         self.analyticsManager = analyticsManager ?? AppConfigurationManager.shared.analyticsManager
+        self.toastManaging = toastManaging
     }
     
     /// Sets the current error state for the view model.
@@ -40,6 +43,6 @@ import SwiftUI
     }
     
     func showToast(message: String, style: ToastStyle = .info) {
-        ToastManager.shared.show(message: message, style: style)
+        toastManaging.show(message: message, style: style)
     }
 }

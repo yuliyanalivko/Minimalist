@@ -39,18 +39,35 @@ struct MainTabViewModelTests {
         #expect(vm.items[cartIndex!].badgeText == "0")
     }
     
-    @Test("Should schedule a notification when the cart is not empty")
-    func scheduleNotification_setNotificationId_whenCartIsNotEmpty() {
-        let vm = MainTabViewModel(cartService: MockCartManager(items: [item]))
+    @Test("Should schedule a notification when authenticated and cart is not empty")
+    func scheduleNotification_setNotificationId_whenAuthenticatedAndCartNotEmpty() {
+        let vm = MainTabViewModel(
+            cartService: MockCartManager(items: [item]),
+            isAuthenticated: { true }
+        )
         
         vm.scheduleNotification()
         
         #expect(vm.notificationId != nil)
     }
     
+    @Test("Should not schedule a notification when unauthenticated")
+    func scheduleNotification_doesNothing_whenUnauthenticated() {
+        let vm = MainTabViewModel(
+            cartService: MockCartManager(items: [item]),
+            isAuthenticated: { false }
+        )
+        
+        vm.scheduleNotification()
+        
+        #expect(vm.notificationId == nil)
+    }
+    
     @Test("Should not schedule a notification when the cart is empty")
     func scheduleNotification_doesNothing_whenCartIsEmpty() {
-        let vm = MainTabViewModel()
+        let vm = MainTabViewModel(
+            isAuthenticated: { true }
+        )
         
         vm.scheduleNotification()
         
