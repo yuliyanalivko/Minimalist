@@ -1,3 +1,4 @@
+import Realm
 import RealmSwift
 
 class RealmReview: EmbeddedObject, Identifiable {
